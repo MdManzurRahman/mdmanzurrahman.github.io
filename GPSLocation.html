@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+	
+	<!--Favicon-->
+    <link rel="icon" type="image/x-icon" href="assets/img/favicon.ico" />
+
+    <!--Styles-->
+    <style>
+    .map-page {
+        width: 100vw;
+        height: 100dvh;
+        display: inline-block;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        align-content: center;
+        flex-direction: column;
+    }
+    </style>
+</head>
+<body>
+	<div> 
+        <div id="mapdiv" class="map-page"></div>
+    </div>
+</body>
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+	<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+	<script src="https://cdn.jsdelivr.net/npm/proj4/dist/proj4.js"></script>
+	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+	<script src="js/bangladesh-projections-min.js"></script>
+	
+	<script type="text/javascript">
+		//Define Variable
+		var marker
+		
+		//Latlon of PaniBhaban
+		var defaultLat = 23.751304243418687;
+		var defaultLon = 90.38852600972048;
+		var defaultZoom = 7;
+		
+		var bounds = new L.LatLngBounds(new L.LatLng(19, 87), new L.LatLng(27, 93));
+			
+		//Basemaps xyz services	//https://leaflet-extras.github.io/leaflet-providers/preview/ for more basemaps
+		var lyrOSM = L.tileLayer('http://{s}.tile.osm.org/{z}/{x}/{y}.png');
+		var layerCartoDB = L.tileLayer('http://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', {
+			attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="http://cartodb.com/attributions">CartoDB</a>'
+		});//CartoDB layer names: light_all / dark_all / light_nonames / dark_nonames
+		var esriWorldGray = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+				attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+				maxZoom: 16
+			});
+		var Esri_WorldImagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+			attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+		});
+		var layerGoogleMap = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+			attribution: '&copy; Google',
+			maxZoom: 20
+		});
+		var layerGoogleMapSatelliteHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+			attribution: '&copy; Google',
+			maxZoom: 20
+		});
+		
+		var baseMaps = {
+			"Open Street Map": lyrOSM,
+			"CartoDB": layerCartoDB,
+			"ESRI World Gray": esriWorldGray,
+			"ESRI World Imagery": Esri_WorldImagery,
+			"Google Map": layerGoogleMap,
+			"Google Map Satellite Hybrid": layerGoogleMapSatelliteHybrid
+		};
+		
+		var overlayMaps = {
+			//put layers here
+		};
+		
+		//Defining a leaflet map object
+		var map = L.map('mapdiv', {
+				center: [defaultLat, defaultLon],
+				zoom: defaultZoom,
+				zoomControl:true, 
+				attributionControl:true,
+				layers: [layerGoogleMapSatelliteHybrid],
+				maxBounds: bounds,
+				maxBoundsViscosity: 0.1
+			})
+		//map.fitWorld();	
+		//map.fitBounds(bounds)
+		//map.fitBounds([[20, 88], [26, 92]])
+		
+		//Add Basemap to Leaflet Map
+		//map.addLayer(layerGoogleMapSatelliteHybrid);
+		
+		L.control.layers(baseMaps, overlayMaps).addTo(map);
+	</script>
+</html>
