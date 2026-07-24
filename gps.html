@@ -144,14 +144,14 @@
 				  <td id="eBTM">--</td>
 				  <td id="nBTM">--</td>
 				</tr>
-				<!--
+				
 				<tr>
 				  <th scope="row">BUTM1995</th>
 				  <td id="eBUTM1995">--</td>
 				  <td id="nBUTM1995">--</td>
 
 				</tr>
-				-->
+			
 				<tr>
 				  <th scope="row">BUTM2010</th>
 				  <td id="eBUTM2010">--</td>
@@ -179,7 +179,7 @@
 	<script src="https://cdn.jsdelivr.net/npm/proj4/dist/proj4.js"></script>
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 	<script src="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.js" charset="utf-8"></script>
-	<script src="js/bangladesh-projections-min.js"></script>
+	<script src="js/bangladesh-projections.js"></script>
 	
 	<script type="text/javascript">
 		//Define Variable
@@ -355,8 +355,8 @@
 			//$('#lngKal1937').text(convertedCoordinates.lngKal1937.toFixed(6));
 			$('#eBTM').text(convertedCoordinates.eBTM.toFixed(3));
 			$('#nBTM').text(convertedCoordinates.nBTM.toFixed(3));
-			//$('#eBUTM1995').text(convertedCoordinates.eBUTM1995.toFixed(3));
-			//$('#nBUTM1995').text(convertedCoordinates.nBUTM1995.toFixed(3));
+			$('#eBUTM1995').text(convertedCoordinates.eBUTM1995.toFixed(3));
+			$('#nBUTM1995').text(convertedCoordinates.nBUTM1995.toFixed(3));
 			$('#eBUTM2010').text(convertedCoordinates.eBUTM2010.toFixed(3));
 			$('#nBUTM2010').text(convertedCoordinates.nBUTM2010.toFixed(3));
 			$('#eUTM45N').text(convertedCoordinates.eUTM45N.toFixed(3));
@@ -392,8 +392,8 @@
 			//let lngKal1937= convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[0];
 			let eBTM = convert_coordinate("WGS84", "BTM", lng, lat)[0];
 			let nBTM = convert_coordinate("WGS84", "BTM", lng, lat)[1];
-			//let eBUTM1995= convert_coordinate("WGS84", "BUTM1995", lng, lat)[0];
-			//let nBUTM1995= convert_coordinate("WGS84", "BUTM1995", lng, lat)[1];
+			let eBUTM1995= convert_coordinate("WGS84", "BUTM1995", lng, lat)[0];
+			let nBUTM1995= convert_coordinate("WGS84", "BUTM1995", lng, lat)[1];
 			let eBUTM2010= convert_coordinate("WGS84", "BUTM2010", lng, lat)[0];
 			let nBUTM2010= convert_coordinate("WGS84", "BUTM2010", lng, lat)[1];
 			let eUTM45N= convert_coordinate("WGS84", "UTM45N", lng, lat)[0];
@@ -407,8 +407,8 @@
 				//lngKal1937,
 				eBTM,
 				nBTM,
-				//eBUTM1995,
-				//nBUTM1995,
+				eBUTM1995,
+				nBUTM1995,
 				eBUTM2010,
 				nBUTM2010,
 				eUTM45N,
