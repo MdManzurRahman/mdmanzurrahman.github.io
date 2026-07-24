@@ -26,7 +26,8 @@
 			} 
 		#map { 
 			height: 100%; 
-			width: 100vw; 
+			width: 100vw;
+			cursor: crosshair;			
 			}
 		#info_text{
 			color: #000000; 
@@ -40,7 +41,7 @@
 			position: absolute;
 			top: 10px;
 			left: 10px;
-			width: 50vw;
+			width: 40vw;
 			
 			background-color: rgb(255 255 255 / 0.9);
 			border-radius: 6px;
@@ -50,7 +51,7 @@
 		}
 
 		#sidebar.collapsed {
-			transform: translateX(-50vw);
+			transform: translateX(-40vw);
 		}
 
 		#toggleBtn {
@@ -92,17 +93,79 @@
 		<button id="toggleBtn">☰</button>
 
 		<div class="panel-content">
+		  <div>
 			<h3>Marker Location</h3>
-			<h4>Geographic Coordinate System</h4>
-			<div class="coord">
-				Latitude:<br>
-				<span id="lat" class="value">--</span>
-			</div>
+		  </div>
+		  <div class="table-responsive">
+			<table class="table table-hover table-sm caption-top">
+			<caption class="text-left fw-bold">Geographic Coordinate System (GCS)</caption>
+			  <thead>
+				<tr>
+				  <th scope="col">Coordinate System</th>
+				  <th scope="col">Latitude (degree)</th>
+				  <th scope="col">Longitude (degree)</th>
+				</tr>
+			  </thead>
+			  <tbody>
+				<tr>
+				  <th scope="row">WGS 1984</th>
+				  <td id="lat">--</td>
+				  <td id="lng">--</td>
+				</tr>
+				<tr>
+				  <th scope="row">Gulshan 303</th>
+				  <td id="latGul303">--</td>
+				  <td id="lngGul303">--</td>
 
-			<div class="coord">
-				Longitude:<br>
-				<span id="lng" class="value">--</span>
-			</div>
+				</tr>
+				<tr>
+				  <th scope="row">Kalianpur 1937</th>
+				  <td id="latKal1937">--</td>
+				  <td id="lngKal1937">--</td>
+				</tr>
+			  </tbody>
+			</table>
+		  </div>
+		  <div class="table-responsive">
+			<table class="table table-hover table-sm caption-top">
+			<caption class="text-left fw-bold">Projected Coordinate System (PCS)</caption>
+			  <thead>
+				<tr>
+				  <th scope="col">Coordinate System</th>
+				  <th scope="col">Easting (meter)</th>
+				  <th scope="col">Northing (meter)</th>
+				</tr>
+			  </thead>
+			  <tbody>
+				<tr>
+				  <th scope="row">BTM</th>
+				  <td id="eBTM">--</td>
+				  <td id="nBTM">--</td>
+				</tr>
+				<tr>
+				  <th scope="row">BUTM1995</th>
+				  <td id="eBUTM1995">--</td>
+				  <td id="nBUTM1995">--</td>
+
+				</tr>
+				<tr>
+				  <th scope="row">BUTM2010</th>
+				  <td id="eBUTM2010">--</td>
+				  <td id="nBUTM2010">--</td>
+				</tr>
+				<tr>
+				  <th scope="row">UTM45N</th>
+				  <td id="eUTM45N">--</td>
+				  <td id="nUTM45N">--</td>
+				</tr>
+				<tr>
+				  <th scope="row">UTM46N</th>
+				  <td id="eUTM46N">--</td>
+				  <td id="nUTM46N">--</td>
+				</tr>
+			  </tbody>
+			</table>
+		  </div>
 		</div>
 	</div>
 	<div id='map'></div>
@@ -276,12 +339,15 @@
 		
 		
 		// Update coordinates on mouse move
-		map.on('mousemove', function(e) {
+		map.on('click', function(e) {
 			document.getElementById('lat').textContent =
 				e.latlng.lat.toFixed(6);
 
 			document.getElementById('lng').textContent =
 				e.latlng.lng.toFixed(6);
+			let jjj = coordinateConvert(24.116377062446542, 90.5662427832349)
+			console.log(jjj)
+			
 		});
 		
 		
@@ -302,6 +368,25 @@
 				toggleBtn.innerHTML = "☰";
 			}
 		});
+		
+		function coordinateConvert(lat, lng){
+			return{
+				latGul303 : convert_coordinate("WGS84", "GULSHAN303", lng, lat)[1],
+				lngGul303 : convert_coordinate("WGS84", "GULSHAN303", lng, lat)[0],
+				latKal1937: convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[1],
+				lngKal1937: convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[0],
+				eBTM : convert_coordinate("WGS84", "BTM", lng, lat)[0],
+				nBTM : convert_coordinate("WGS84", "BTM", lng, lat)[1],
+				eBUTM1995: convert_coordinate("WGS84", "BUTM1995", lng, lat)[0],
+				nBUTM1995: convert_coordinate("WGS84", "BUTM1995", lng, lat)[1],
+				eBUTM2010: convert_coordinate("WGS84", "BUTM2010", lng, lat)[0],
+				nBUTM2010: convert_coordinate("WGS84", "BUTM2010", lng, lat)[1],
+				eUTM45N: convert_coordinate("WGS84", "UTM45N", lng, lat)[0],
+				nUTM45N: convert_coordinate("WGS84", "UTM45N", lng, lat)[1],
+				eUTM46N: convert_coordinate("WGS84", "UTM46N", lng, lat)[0],
+				eUTM46N: convert_coordinate("WGS84", "UTM46N", lng, lat)[1]
+			}
+		}
 		
 	</script>
 </html>
