@@ -5,16 +5,17 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	
+	<!--CSS for Bootstrap, Bootstrap Icons, Fontawesome, Leaflet, Leaflet Locate Control -->
 	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
 	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.css" />
-	
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.css" />	
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.0/css/all.min.css">
+	
 	<!--Favicon-->
     <link rel="icon" type="image/x-icon" href="assets/img/favicon.ico" />
-
+	
+	<!--Custom Styles-->
 	<style>
 		html, body {
 			height: 100%;
@@ -89,6 +90,7 @@
 	</style>
 </head>
 <body>
+	<!--Div for Sidebar show Info-->
 	<div id="sidebar">
 		<button id="toggleBtn">☰</button>
 
@@ -175,48 +177,53 @@
 		  </div>
 		</div>
 	</div>
+	
+	<!--Div for Leaflet Map-->
 	<div id='map'></div>
 </body>
+	
+	<!--JS file for Bootstrap, jquery, proj4, leaflet, leaflet locate control-->
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
 	<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
 	<script src="https://cdn.jsdelivr.net/npm/proj4/dist/proj4.js"></script>
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 	<script src="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.js" charset="utf-8"></script>
-	<script src="js/bangladesh-projections.js"></script>
 	
+	<!--Custom Script-->
+	<script src="js/bangladesh-projections.js"></script>
 	<script type="text/javascript">
 		//Define Variable
-		var marker
+		let marker
 		
 		//Latlon of PaniBhaban
-		var defaultLat = 23.751304243418687;
-		var defaultLon = 90.38852600972048;
-		var defaultZoom = 7;
+		let defaultLat = 23.751304243418687;
+		let defaultLon = 90.38852600972048;
+		let defaultZoom = 7;
 		
-		var bounds = new L.LatLngBounds(new L.LatLng(19, 87), new L.LatLng(27, 93));
+		let bounds = new L.LatLngBounds(new L.LatLng(19, 87), new L.LatLng(27, 93));
 			
 		//Basemaps xyz services	//https://leaflet-extras.github.io/leaflet-providers/preview/ for more basemaps
-		var lyrOSM = L.tileLayer('http://{s}.tile.osm.org/{z}/{x}/{y}.png');
-		var layerCartoDB = L.tileLayer('http://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', {
+		let lyrOSM = L.tileLayer('http://{s}.tile.osm.org/{z}/{x}/{y}.png');
+		let layerCartoDB = L.tileLayer('http://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', {
 			attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="http://cartodb.com/attributions">CartoDB</a>'
 		});//CartoDB layer names: light_all / dark_all / light_nonames / dark_nonames
-		var esriWorldGray = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+		let esriWorldGray = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
 				attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
 				maxZoom: 16
 			});
-		var Esri_WorldImagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+		let Esri_WorldImagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
 			attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
 		});
-		var layerGoogleMap = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+		let layerGoogleMap = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
 			attribution: '&copy; Google',
 			maxZoom: 20
 		});
-		var layerGoogleMapSatelliteHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+		let layerGoogleMapSatelliteHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
 			attribution: '&copy; Google',
 			maxZoom: 20
 		});
 		
-		var baseMaps = {
+		let baseMaps = {
 			"Open Street Map": lyrOSM,
 			"CartoDB": layerCartoDB,
 			"ESRI World Gray": esriWorldGray,
@@ -225,12 +232,12 @@
 			"Google Map Satellite Hybrid": layerGoogleMapSatelliteHybrid
 		};
 		
-		var overlayMaps = {
+		let overlayMaps = {
 			//put layers here
 		};
 		
 		//Defining a leaflet map object
-		var map = L.map('map', {
+		let map = L.map('map', {
 				center: [defaultLat, defaultLon],
 				zoom: defaultZoom,
 				zoomControl:false, 
@@ -248,15 +255,14 @@
 		
 		L.control.layers(baseMaps, overlayMaps).addTo(map);
 		
-		
 		// Create additional Control Placing Positions
 		function addControlPlaceholders(map) {
-			var corners = map._controlCorners,
+			let corners = map._controlCorners,
 				l = 'leaflet-',
 				container = map._controlContainer;
 
 			function createCorner(vSide, hSide) {
-				var className = l + vSide + ' ' + l + hSide;
+				let className = l + vSide + ' ' + l + hSide;
 
 				corners[vSide + hSide] = L.DomUtil.create('div', className, container);
 			}
@@ -276,16 +282,16 @@
 		
 		//Adding Scale
 		L.control.scale({ position: 'bottomright' }).addTo(map);
-		// 3. Add a new zoom control explicitly set to the top right
+		
+		//Add a new zoom control explicitly set to the top right
 		L.control.zoom({
 			position: 'topright'
 		}).addTo(map);
 		
-		//Adding A Map Title
-		
+		//Adding A Map Text
 		L.Control.textbox = L.Control.extend({
 			onAdd: function(map) {
-				var text = L.DomUtil.create('div');
+				let text = L.DomUtil.create('div');
 				text.id = "info_text";
 				text.innerHTML = "Created By <a href='https://mdmanzurrahman.github.io'>Manzur</a>" 
 				return text;
@@ -302,7 +308,7 @@
 		/*
 		L.Control.Watermark = L.Control.extend({
 			onAdd: function(map) {
-				var img = L.DomUtil.create('img');
+				let img = L.DomUtil.create('img');
 
 				img.src = 'assets/img/favicon.ico';
 				img.style.width = '30px';
@@ -321,7 +327,7 @@
 		*/
 		
 		//Addining Location Control
-		var lc = L.control.locate({
+		let lc = L.control.locate({
 			position: 'topright',
 			strings: {
 				title: "Locate"
@@ -345,7 +351,7 @@
 		}).addTo(map);
 		
 		
-		// Update coordinates on mouse move
+		// Update coordinates on mouseclick
 		map.on('click', function(e) {
 			let lat = e.latlng.lat;
 			let lng = e.latlng.lng;
@@ -372,9 +378,7 @@
 			}
 		});
 			
-
-		
-		
+		//Convert WGS84 Lat, Lon to other coordinate systems
 		function coordinateConvert(lat, lng){
 			let latGul303 = convert_coordinate("WGS84", "GULSHAN303", lng, lat)[1];
 			let lngGul303 = convert_coordinate("WGS84", "GULSHAN303", lng, lat)[0];
@@ -407,6 +411,8 @@
 				nUTM46N
 			}
 		}
+		
+		//Update Sidebar Information
 		function updateTableData(lat,lng){
 			let convertedCoordinates = coordinateConvert(lat, lng);
 			$('#lat').text(lat.toFixed(6));
@@ -459,6 +465,7 @@
 			}; 
 		}
 		
+		//Grab GPS Location
 		function onLocationFound(e) {
 			//console.log(e)
 			console.log("accuracy (m)", e.accuracy, "latitude", e.latlng.lat, "Longitude", e.latlng.lng)
