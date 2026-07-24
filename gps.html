@@ -42,7 +42,7 @@
 			position: absolute;
 			top: 10px;
 			left: 10px;
-			width: 70vw;
+			width: 80vw;
 			
 			background-color: rgb(255 255 255 / 0.9);
 			border-radius: 6px;
@@ -52,7 +52,7 @@
 		}
 
 		#sidebar.collapsed {
-			transform: translateX(-70vw);
+			transform: translateX(-80vw);
 		}
 
 		#toggleBtn {
@@ -91,7 +91,7 @@
 </head>
 <body>
 	<!--Div for Sidebar show Info-->
-	<div id="sidebar">
+	<div id="sidebar" class="collapsed">
 		<button id="toggleBtn">☰</button>
 
 		<div class="panel-content small">
@@ -364,7 +364,7 @@
 		const sidebar = document.getElementById("sidebar");
 		const toggleBtn = document.getElementById("toggleBtn");
 
-		let collapsed = false;
+		let collapsed = true;
 
 		toggleBtn.addEventListener("click", function() {
 			collapsed = !collapsed;
