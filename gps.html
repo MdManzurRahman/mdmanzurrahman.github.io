@@ -15,85 +15,76 @@
 	<!--Favicon-->
     <link rel="icon" type="image/x-icon" href="assets/img/favicon.ico" />
 
-
 	<style>
 		html, body {
 			height: 100%;
 			margin: 0;
 		}
-		.leaflet-container {
-			height: 400px;
-			width: 600px;
-			max-width: 100%;
-			max-height: 100%;
+		body { 
+			padding: 0; 
+			margin: 0; 
+			} 
+		#map { 
+			height: 100%; 
+			width: 100vw; 
+			}
+		#info_text{
+			color: #000000; 
+			font-weight: bold;
+			background-color: rgb(255 255 255 / 0.5); 
+			padding: 2px;
+			}
+			
+		/* Side Panel */
+		#sidebar {
+			position: absolute;
+			top: 10px;
+			left: 10px;
+			width: 50vw;
+			
+			background-color: rgb(255 255 255 / 0.9);
+			border-radius: 6px;
+			box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+			z-index: 1000;
+			transition: transform 0.3s ease;
 		}
-	</style>
 
-	<style>
-	body { 
-		padding: 0; 
-		margin: 0; 
-		} 
-	#map { 
-		height: 100%; 
-		width: 100vw; 
+		#sidebar.collapsed {
+			transform: translateX(-50vw);
 		}
-	#info_text{
-		color: #000000; 
-		font-weight: bold;
-		background-color: rgb(255 255 255 / 0.5); 
-		padding: 2px;
+
+		#toggleBtn {
+			position: absolute;
+			top: 10px;
+			right: -35px;
+			width: 35px;
+			height: 35px;
+			border: none;
+			background: #0078A8;
+			color: white;
+			cursor: pointer;
+			border-radius: 0 5px 5px 0;
+			font-size: 18px;
 		}
-		
-        /* Side Panel */
-        #sidebar {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            width: 260px;
-            background: white;
-            border-radius: 6px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-            z-index: 1000;
-            transition: transform 0.3s ease;
-        }
 
-        #sidebar.collapsed {
-            transform: translateX(-220px);
-        }
+		.panel-content {
+			padding: 15px;
+		}
 
-        #toggleBtn {
-            position: absolute;
-            top: 10px;
-            right: -35px;
-            width: 35px;
-            height: 35px;
-            border: none;
-            background: #0078A8;
-            color: white;
-            cursor: pointer;
-            border-radius: 0 5px 5px 0;
-            font-size: 18px;
-        }
+		h3 {
+			margin-top: 0;
+			color: #333;
+		}
 
-        .panel-content {
-            padding: 15px;
-        }
+		.coord {
+			margin: 10px 0;
+			font-size: 15px;
+		}
 
-        h3 {
-            margin-top: 0;
-            color: #333;
-        }
-
-        .coord {
-            margin: 10px 0;
-            font-size: 15px;
-        }
-
-        .value {
-            font-weight: bold;
-            color: #0078A8;
-        }
+		.value {
+			font-weight: bold;
+			color: #0078A8;
+		}
 	</style>
 </head>
 <body>
@@ -101,8 +92,8 @@
 		<button id="toggleBtn">☰</button>
 
 		<div class="panel-content">
-			<h3>Coordinates</h3>
-
+			<h3>Marker Location</h3>
+			<h4>Geographic Coordinate System</h4>
 			<div class="coord">
 				Latitude:<br>
 				<span id="lat" class="value">--</span>
@@ -257,10 +248,11 @@
 			return new L.Control.Watermark(opts);
 		}
 		L.control.watermark({ position: 'bottomright' }).addTo(map);
+		*/
 		
 		//Addining Location Control
 		var lc = L.control.locate({
-			position: 'topleft',
+			position: 'topright',
 			strings: {
 				title: "Locate"
 			},
@@ -281,9 +273,9 @@
 			maxZoom: 10,
 
 		}).addTo(map);
-		*/
 		
-		    // Update coordinates on mouse move
+		
+		// Update coordinates on mouse move
 		map.on('mousemove', function(e) {
 			document.getElementById('lat').textContent =
 				e.latlng.lat.toFixed(6);
