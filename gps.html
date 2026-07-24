@@ -44,9 +44,76 @@
 		background-color: rgb(255 255 255 / 0.5); 
 		padding: 2px;
 		}
+		
+        /* Side Panel */
+        #sidebar {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 260px;
+            background: white;
+            border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            z-index: 1000;
+            transition: transform 0.3s ease;
+        }
+
+        #sidebar.collapsed {
+            transform: translateX(-220px);
+        }
+
+        #toggleBtn {
+            position: absolute;
+            top: 10px;
+            right: -35px;
+            width: 35px;
+            height: 35px;
+            border: none;
+            background: #0078A8;
+            color: white;
+            cursor: pointer;
+            border-radius: 0 5px 5px 0;
+            font-size: 18px;
+        }
+
+        .panel-content {
+            padding: 15px;
+        }
+
+        h3 {
+            margin-top: 0;
+            color: #333;
+        }
+
+        .coord {
+            margin: 10px 0;
+            font-size: 15px;
+        }
+
+        .value {
+            font-weight: bold;
+            color: #0078A8;
+        }
 	</style>
 </head>
 <body>
+	<div id="sidebar">
+		<button id="toggleBtn">☰</button>
+
+		<div class="panel-content">
+			<h3>Coordinates</h3>
+
+			<div class="coord">
+				Latitude:<br>
+				<span id="lat" class="value">--</span>
+			</div>
+
+			<div class="coord">
+				Longitude:<br>
+				<span id="lng" class="value">--</span>
+			</div>
+		</div>
+	</div>
 	<div id='map'></div>
 </body>
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
@@ -105,8 +172,8 @@
 		var map = L.map('map', {
 				center: [defaultLat, defaultLon],
 				zoom: defaultZoom,
-				zoomControl:true, 
-				attributionControl:true,
+				zoomControl:false, 
+				attributionControl:false,
 				layers: [layerGoogleMapSatelliteHybrid],
 				maxBounds: bounds,
 				maxBoundsViscosity: 0.1
@@ -148,9 +215,13 @@
 		
 		//Adding Scale
 		L.control.scale({ position: 'bottomright' }).addTo(map);
-		
+		// 3. Add a new zoom control explicitly set to the top right
+		L.control.zoom({
+			position: 'topright'
+		}).addTo(map);
 		
 		//Adding A Map Title
+		
 		L.Control.textbox = L.Control.extend({
 			onAdd: function(map) {
 				var text = L.DomUtil.create('div');
@@ -167,6 +238,7 @@
 		L.control.textbox({ position: 'bottomleft' }).addTo(map);
 		
 		//Adding Watermark Logo
+		/*
 		L.Control.Watermark = L.Control.extend({
 			onAdd: function(map) {
 				var img = L.DomUtil.create('img');
@@ -209,6 +281,35 @@
 			maxZoom: 10,
 
 		}).addTo(map);
+		*/
+		
+		    // Update coordinates on mouse move
+		map.on('mousemove', function(e) {
+			document.getElementById('lat').textContent =
+				e.latlng.lat.toFixed(6);
 
+			document.getElementById('lng').textContent =
+				e.latlng.lng.toFixed(6);
+		});
+		
+		
+		// Collapsible sidebar
+		const sidebar = document.getElementById("sidebar");
+		const toggleBtn = document.getElementById("toggleBtn");
+
+		let collapsed = false;
+
+		toggleBtn.addEventListener("click", function() {
+			collapsed = !collapsed;
+
+			if (collapsed) {
+				sidebar.classList.add("collapsed");
+				toggleBtn.innerHTML = "▶";
+			} else {
+				sidebar.classList.remove("collapsed");
+				toggleBtn.innerHTML = "☰";
+			}
+		});
+		
 	</script>
 </html>
