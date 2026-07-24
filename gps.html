@@ -118,13 +118,13 @@
 				  <td id="lngGul303">--</td>
 
 				</tr>
-				<!--
+				
 				<tr>
 				  <th scope="row">Kalianpur 1937</th>
 				  <td id="latKal1937">--</td>
 				  <td id="lngKal1937">--</td>
 				</tr>
-				-->
+				
 			  </tbody>
 			</table>
 		  </div>
@@ -349,23 +349,8 @@
 		map.on('click', function(e) {
 			let lat = e.latlng.lat;
 			let lng = e.latlng.lng;
-			let convertedCoordinates = coordinateConvert(lat, lng);
-			$('#lat').text(lat.toFixed(6));
-			$('#lng').text(lng.toFixed(6));
-			$('#latGul303').text(convertedCoordinates.latGul303.toFixed(6));
-			$('#lngGul303').text(convertedCoordinates.lngGul303.toFixed(6));
-			//$('#latKal1937').text(convertedCoordinates.latKal1937.toFixed(6));
-			//$('#lngKal1937').text(convertedCoordinates.lngKal1937.toFixed(6));
-			$('#eBTM').text(convertedCoordinates.eBTM.toFixed(3));
-			$('#nBTM').text(convertedCoordinates.nBTM.toFixed(3));
-			$('#eBUTM1995').text(convertedCoordinates.eBUTM1995.toFixed(3));
-			$('#nBUTM1995').text(convertedCoordinates.nBUTM1995.toFixed(3));
-			$('#eBUTM2010').text(convertedCoordinates.eBUTM2010.toFixed(3));
-			$('#nBUTM2010').text(convertedCoordinates.nBUTM2010.toFixed(3));
-			$('#eUTM45N').text(convertedCoordinates.eUTM45N.toFixed(3));
-			$('#nUTM45N').text(convertedCoordinates.nUTM45N.toFixed(3));
-			$('#eUTM46N').text(convertedCoordinates.eUTM46N.toFixed(3));
-			$('#nUTM46N').text(convertedCoordinates.nUTM46N.toFixed(3));		
+			addMarker(lat, lng);
+			updateTableData(lat,lng);
 		});
 		
 		
@@ -386,13 +371,15 @@
 				toggleBtn.innerHTML = "☰";
 			}
 		});
+			
+
 		
 		
 		function coordinateConvert(lat, lng){
 			let latGul303 = convert_coordinate("WGS84", "GULSHAN303", lng, lat)[1];
 			let lngGul303 = convert_coordinate("WGS84", "GULSHAN303", lng, lat)[0];
-			//let latKal1937= convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[1];
-			//let lngKal1937= convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[0];
+			let latKal1937= convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[1];
+			let lngKal1937= convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[0];
 			let eBTM = convert_coordinate("WGS84", "BTM", lng, lat)[0];
 			let nBTM = convert_coordinate("WGS84", "BTM", lng, lat)[1];
 			let eBUTM1995= convert_coordinate("WGS84", "BUTM1995", lng, lat)[0];
@@ -406,8 +393,8 @@
 			return{
 				latGul303, 
 				lngGul303, 
-				//latKal1937, 
-				//lngKal1937,
+				latKal1937, 
+				lngKal1937,
 				eBTM,
 				nBTM,
 				eBUTM1995,
@@ -420,6 +407,75 @@
 				nUTM46N
 			}
 		}
+		function updateTableData(lat,lng){
+			let convertedCoordinates = coordinateConvert(lat, lng);
+			$('#lat').text(lat.toFixed(6));
+			$('#lng').text(lng.toFixed(6));
+			$('#latGul303').text(convertedCoordinates.latGul303.toFixed(6));
+			$('#lngGul303').text(convertedCoordinates.lngGul303.toFixed(6));
+			$('#latKal1937').text(convertedCoordinates.latKal1937.toFixed(6));
+			$('#lngKal1937').text(convertedCoordinates.lngKal1937.toFixed(6));
+			$('#eBTM').text(convertedCoordinates.eBTM.toFixed(3));
+			$('#nBTM').text(convertedCoordinates.nBTM.toFixed(3));
+			$('#eBUTM1995').text(convertedCoordinates.eBUTM1995.toFixed(3));
+			$('#nBUTM1995').text(convertedCoordinates.nBUTM1995.toFixed(3));
+			$('#eBUTM2010').text(convertedCoordinates.eBUTM2010.toFixed(3));
+			$('#nBUTM2010').text(convertedCoordinates.nBUTM2010.toFixed(3));
+			$('#eUTM45N').text(convertedCoordinates.eUTM45N.toFixed(3));
+			$('#nUTM45N').text(convertedCoordinates.nUTM45N.toFixed(3));
+			$('#eUTM46N').text(convertedCoordinates.eUTM46N.toFixed(3));
+			$('#nUTM46N').text(convertedCoordinates.nUTM46N.toFixed(3));
+		}
+		
+		//Function to Add Marker
+		function addMarker(lat, lng){
+			// First remove previously created marker if any
+			if (marker){
+				map.removeLayer(marker)
+			};
+			
+			//Add New Marker
+			marker = L.marker([lat, lng], {
+				draggable: true,
+			})
+			.addTo(map)
+			.bindPopup(`Latitude:${lat.toFixed(6)}<br>Longitude:${lng.toFixed(6)}`)
+			.openPopup();
+			
+			
+			if (marker) {
+				marker.on('dragend', function(e) {
+					lat = marker.getLatLng().lat
+					lng = marker.getLatLng().lng
+					//console.log(lat,lng)
+
+					//Update marker popup
+					marker.setLatLng(marker.getLatLng(),{draggable:true})
+						.bindPopup(`Latitude:${lat.toFixed(6)}<br>Longitude:${lng.toFixed(6)}`).update().openPopup();
+					
+					//Update Table Data
+					updateTableData(lat,lng);
+				});
+			}; 
+		}
+		
+		function onLocationFound(e) {
+			//console.log(e)
+			console.log("accuracy (m)", e.accuracy, "latitude", e.latlng.lat, "Longitude", e.latlng.lng)
+			//$("#deviceLat").html(e.latlng.lat)
+			//$("#deviceLon").html(e.latlng.lng)
+			deviceLat = e.latlng.lat;
+			deviceLon = e.latlng.lng;
+			deviceAcc = e.accuracy;
+			addMarker(deviceLat, deviceLon);
+			updateTableData(deviceLat,deviceLon);
+		}
+		function onLocationError(e) {
+			alert("Device location not found");
+			lc.stop();  
+		}
+		map.on('locationfound', onLocationFound);
+		map.on('locationerror', onLocationError);	
 		
 	</script>
 </html>
