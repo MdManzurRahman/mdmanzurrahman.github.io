@@ -118,11 +118,13 @@
 				  <td id="lngGul303">--</td>
 
 				</tr>
+				<!--
 				<tr>
 				  <th scope="row">Kalianpur 1937</th>
 				  <td id="latKal1937">--</td>
 				  <td id="lngKal1937">--</td>
 				</tr>
+				-->
 			  </tbody>
 			</table>
 		  </div>
@@ -142,12 +144,14 @@
 				  <td id="eBTM">--</td>
 				  <td id="nBTM">--</td>
 				</tr>
+				<!--
 				<tr>
 				  <th scope="row">BUTM1995</th>
 				  <td id="eBUTM1995">--</td>
 				  <td id="nBUTM1995">--</td>
 
 				</tr>
+				-->
 				<tr>
 				  <th scope="row">BUTM2010</th>
 				  <td id="eBUTM2010">--</td>
@@ -340,14 +344,25 @@
 		
 		// Update coordinates on mouse move
 		map.on('click', function(e) {
-			document.getElementById('lat').textContent =
-				e.latlng.lat.toFixed(6);
-
-			document.getElementById('lng').textContent =
-				e.latlng.lng.toFixed(6);
-			let jjj = coordinateConvert(24.116377062446542, 90.5662427832349)
-			console.log(jjj)
-			
+			let lat = e.latlng.lat;
+			let lng = e.latlng.lng;
+			let convertedCoordinates = coordinateConvert(lat, lng);
+			$('#lat').text(lat.toFixed(6));
+			$('#lng').text(lng.toFixed(6));
+			$('#latGul303').text(convertedCoordinates.latGul303.toFixed(6));
+			$('#lngGul303').text(convertedCoordinates.lngGul303.toFixed(6));
+			//$('#latKal1937').text(convertedCoordinates.latKal1937.toFixed(6));
+			//$('#lngKal1937').text(convertedCoordinates.lngKal1937.toFixed(6));
+			$('#eBTM').text(convertedCoordinates.eBTM.toFixed(3));
+			$('#nBTM').text(convertedCoordinates.nBTM.toFixed(3));
+			//$('#eBUTM1995').text(convertedCoordinates.eBUTM1995.toFixed(3));
+			//$('#nBUTM1995').text(convertedCoordinates.nBUTM1995.toFixed(3));
+			$('#eBUTM2010').text(convertedCoordinates.eBUTM2010.toFixed(3));
+			$('#nBUTM2010').text(convertedCoordinates.nBUTM2010.toFixed(3));
+			$('#eUTM45N').text(convertedCoordinates.eUTM45N.toFixed(3));
+			$('#nUTM45N').text(convertedCoordinates.nUTM45N.toFixed(3));
+			$('#eUTM46N').text(convertedCoordinates.eUTM46N.toFixed(3));
+			$('#nUTM46N').text(convertedCoordinates.nUTM46N.toFixed(3));		
 		});
 		
 		
@@ -369,22 +384,37 @@
 			}
 		});
 		
+		
 		function coordinateConvert(lat, lng){
+			let latGul303 = convert_coordinate("WGS84", "GULSHAN303", lng, lat)[1];
+			let lngGul303 = convert_coordinate("WGS84", "GULSHAN303", lng, lat)[0];
+			//let latKal1937= convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[1];
+			//let lngKal1937= convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[0];
+			let eBTM = convert_coordinate("WGS84", "BTM", lng, lat)[0];
+			let nBTM = convert_coordinate("WGS84", "BTM", lng, lat)[1];
+			//let eBUTM1995= convert_coordinate("WGS84", "BUTM1995", lng, lat)[0];
+			//let nBUTM1995= convert_coordinate("WGS84", "BUTM1995", lng, lat)[1];
+			let eBUTM2010= convert_coordinate("WGS84", "BUTM2010", lng, lat)[0];
+			let nBUTM2010= convert_coordinate("WGS84", "BUTM2010", lng, lat)[1];
+			let eUTM45N= convert_coordinate("WGS84", "UTM45N", lng, lat)[0];
+			let nUTM45N= convert_coordinate("WGS84", "UTM45N", lng, lat)[1];
+			let eUTM46N= convert_coordinate("WGS84", "UTM46N", lng, lat)[0];
+			let nUTM46N= convert_coordinate("WGS84", "UTM46N", lng, lat)[1];
 			return{
-				latGul303 : convert_coordinate("WGS84", "GULSHAN303", lng, lat)[1],
-				lngGul303 : convert_coordinate("WGS84", "GULSHAN303", lng, lat)[0],
-				latKal1937: convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[1],
-				lngKal1937: convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[0],
-				eBTM : convert_coordinate("WGS84", "BTM", lng, lat)[0],
-				nBTM : convert_coordinate("WGS84", "BTM", lng, lat)[1],
-				eBUTM1995: convert_coordinate("WGS84", "BUTM1995", lng, lat)[0],
-				nBUTM1995: convert_coordinate("WGS84", "BUTM1995", lng, lat)[1],
-				eBUTM2010: convert_coordinate("WGS84", "BUTM2010", lng, lat)[0],
-				nBUTM2010: convert_coordinate("WGS84", "BUTM2010", lng, lat)[1],
-				eUTM45N: convert_coordinate("WGS84", "UTM45N", lng, lat)[0],
-				nUTM45N: convert_coordinate("WGS84", "UTM45N", lng, lat)[1],
-				eUTM46N: convert_coordinate("WGS84", "UTM46N", lng, lat)[0],
-				eUTM46N: convert_coordinate("WGS84", "UTM46N", lng, lat)[1]
+				latGul303, 
+				lngGul303, 
+				//latKal1937, 
+				//lngKal1937,
+				eBTM,
+				nBTM,
+				//eBUTM1995,
+				//nBUTM1995,
+				eBUTM2010,
+				nBUTM2010,
+				eUTM45N,
+				nUTM45N,
+				eUTM46N,
+				nUTM46N
 			}
 		}
 		
