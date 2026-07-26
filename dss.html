@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SiMS Smart Control Panel - Surface Water Irrigation Terminal</title>
+    <style>
+        :root {
+            --bg-base: #f4f7f5;
+            --bg-surface: #ffffff;
+            --bg-card: #f9fbf9;
+            --primary: #27ae60;
+            --primary-dark: #1e7e43;
+            --primary-light: #ebf7ee;
+            --accent-alert: #c0392b;
+            --accent-warning: #d35400;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --border-color: #e2e8e4;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 20px;
+            border-bottom: 2px solid var(--border-color);
+            margin-bottom: 25px;
+        }
+
+        .logo-area h1 {
+            font-size: 26px;
+            color: var(--primary-dark);
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .logo-area p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .system-status {
+            display: flex;
+            gap: 15px;
+        }
+
+        .status-badge {
+            background-color: var(--bg-surface);
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--primary);
+            animation: pulse 1.8s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 1; box-shadow: 0 0 8px var(--primary); }
+            100% { transform: scale(0.95); opacity: 0.5; }
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        .card {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 22px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.04);
+        }
+
+        .col-span-2 { grid-column: span 2; }
+        .col-span-4 { grid-column: span 4; }
+
+        .card-title {
+            font-size: 14px;
+            color: var(--text-main);
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            margin-bottom: 18px;
+            font-weight: 700;
+            border-left: 4px solid var(--primary);
+            padding-left: 8px;
+        }
+
+        .chart-container {
+            width: 100%;
+            height: 160px;
+            margin-top: 15px;
+            position: relative;
+        }
+
+        .chart-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 5px;
+                }
+
+        svg path {
+            transition: d 0.8s ease-in-out;
+        }
+
+        svg rect {
+            transition: height 0.6s cubic-bezier(0.25, 0.8, 0.25, 1), y 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .metric-group {
+            margin-bottom: 15px;
+        }
+
+        .metric-meta {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 14px;
+        }
+
+        .metric-label {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .metric-value {
+            font-weight: 700;
+            color: var(--primary-dark);
+            transition: color 0.3s ease;
+        }
+
+        .progress-bar-bg {
+            background-color: #eef2ef;
+            height: 8px;
+            border-radius: 4px;
+            width: 100%;
+        }
+
+        .progress-bar-fill {
+            background-color: var(--primary);
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s ease;
+        }
+
+        .decision-box {
+            background-color: var(--primary-light);
+            border: 1px solid #c2e6cf;
+            padding: 18px;
+            border-radius: 8px;
+            height: calc(100% - 35px);
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .decision-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--primary-dark);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .decision-text {
+            font-size: 13.5px;
+            line-height: 1.5;
+            color: #2c3e50;
+        }
+
+        .control-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 18px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin-bottom: 12px;
+            transition: border-color 0.3s ease;
+        }
+
+        .control-row.active-row {
+            border-color: var(--primary);
+            background-color: #f4faf6;
+        }
+
+        .control-row:last-child { margin-bottom: 0; }
+
+        .control-info h4 {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .control-info span {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .action-btn {
+            background-color: var(--bg-surface);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .action-btn:hover {
+            border-color: var(--primary);
+            background-color: var(--primary-light);
+        }
+
+        .action-btn.active {
+            background-color: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+            box-shadow: 0 2px 4px rgba(39, 174, 96, 0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-area">
+            <h1>SiMS Smart Control Panel</h1>
+            <p>Surface Water Distribution Networks & Large-Scale SCADA Node Gateway</p>
+        </div>
+        <div class="system-status">
+            <div class="status-badge"><div class="dot"></div> Network Protocol: LoRaWAN Active</div>
+            <div class="status-badge">Mode: Closed-Loop Automation</div>
+        </div>
+    </header>
+
+    <div class="grid-container">
+
+        <!-- CANAL HYDRAULICS -->
+        <div class="card col-span-2">
+            <div class="card-title">Canal Hydraulics & Water Levels</div>
+            
+            <div class="metric-group">
+                <div class="metric-meta">
+                    <span class="metric-label">Main Intake Canal (Sector A)</span>
+                    <span class="metric-value" id="val-intake">3.42 m <span style="font-weight:normal; font-size:12px; color:var(--text-muted)">/ 4.5m limit</span></span>
+                </div>
+                <div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-intake" style="width: 76%;"></div></div>
+            </div>
+
+            <div class="metric-group">
+                <div class="metric-meta">
+                    <span class="metric-label">Primary Drainage Infrastructure (North Cut)</span>
+                    <span class="metric-value" id="val-drainage" style="color:var(--accent-warning)">2.87 m <span style="font-weight:normal; font-size:12px; color:var(--text-muted)">/ 3.5m limit</span></span>
+                </div>
+                <div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-drainage" style="width: 82%; background-color: var(--accent-warning);"></div></div>
+            </div>
+
+            <!-- Animated Trend Chart -->
+            <div class="chart-container">
+                <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="none">
+                    <line x1="0" y1="37.5" x2="400" y2="37.5" stroke="#f0f3f1" stroke-width="1"/>
+                    <line x1="0" y1="75" x2="400" y2="75" stroke="#f0f3f1" stroke-width="1"/>
+                    <line x1="0" y1="112.5" x2="400" y2="112.5" stroke="#f0f3f1" stroke-width="1"/>
+                    <line x1="0" y1="150" x2="400" y2="150" stroke="#cbd5ce" stroke-width="1.5"/>
+                    
+                    <path id="trend-line-1" d="M 0 110 Q 50 80, 100 95 T 200 60 T 300 45 T 400 75" fill="none" stroke="#27ae60" stroke-width="2.5" />
+                    <path id="trend-line-2" d="M 0 140 Q 60 130, 120 110 T 240 125 T 360 85 T 400 65" fill="none" stroke="#d35400" stroke-dasharray="4,4" stroke-width="2" />
+                </svg>
+                <div class="chart-labels">
+                    <span>06:00 AM</span>
+                    <span>10:00 AM</span>
+                    <span>02:00 PM</span>
+                    <span>06:00 PM (Current)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- SOIL MOISTURE -->
+        <div class="card col-span-2">
+            <div class="card-title">Soil Volumetric Water Content (VWC)</div>
+            
+            <div class="metric-group">
+                <div class="metric-meta">
+                    <span class="metric-label">Zone 01 - Delta Grain Lowlands</span>
+                    <span class="metric-value" id="val-soil-1">38.2% <span style="font-weight:normal; font-size:12px; color:var(--text-muted)">Optimal</span></span>
+                </div>
+                <div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-soil-1" style="width: 38%;"></div></div>
+            </div>
+
+            <div class="metric-group">
+                <div class="metric-meta">
+                    <span class="metric-label">Zone 02 - Cash Crop Terraces</span>
+                    <span class="metric-value" id="val-soil-2" style="color:var(--accent-alert)">22.1% <span style="font-weight:normal; font-size:12px; color:var(--text-muted)">Critical Dry</span></span>
+                </div>
+                <div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-soil-2" style="width: 22%; background-color: var(--accent-alert);"></div></div>
+            </div>
+
+            <!-- Dynamic Soil Depth Columns -->
+            <div class="chart-container">
+                <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="none">
+                    <rect x="30" y="20" width="45" height="130" rx="4" fill="#ebf7ee" />
+                    <rect id="rect-z1" x="30" y="80" width="45" height="70" rx="4" fill="#27ae60" />
+
+                    <rect x="130" y="20" width="45" height="130" rx="4" fill="#fdf2f0" />
+                    <rect id="rect-z2" x="130" y="115" width="45" height="35" rx="4" fill="#c0392b" />
+
+                    <rect x="230" y="20" width="45" height="130" rx="4" fill="#ebf7ee" />
+                    <rect id="rect-z3" x="230" y="50" width="45" height="100" rx="4" fill="#218c4e" />
+
+                    <rect x="330" y="20" width="45" height="130" rx="4" fill="#eef2ef" />
+                    <rect id="rect-avg" x="330" y="65" width="45" height="85" rx="4" fill="#7f8c8d" />
+                </svg>
+                <div class="chart-labels">
+                    <span style="width:45px; text-align:center; margin-left:15px;">Zone 1</span>
+                    <span style="width:45px; text-align:center; margin-left:55px;">Zone 2</span>
+                    <span style="width:45px; text-align:center; margin-left:55px;">Zone 3</span>
+                    <span style="width:45px; text-align:center; margin-left:55px;">Average</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- PREDICTIVE STREAMS -->
+        <div class="card col-span-2">
+            <div class="card-title">Predictive Streams & Environment Models</div>
+            
+            <div class="metric-group" style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+                <div class="metric-meta">
+                    <span class="metric-label">72-Hour Weather Outlook Radar</span>
+                    <span class="metric-value" style="color:var(--text-main)">Heavy Rain Influx (48mm)</span>
+                </div>
+            </div>
+
+            <div class="metric-group" style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+                <div class="metric-meta">
+                    <span class="metric-label">Upstream Basin Hydro Flood Runoff</span>
+                    <span class="metric-value" style="color:var(--accent-warning)">Level Elevation Alert (+12%)</span>
+                </div>
+            </div>
+
+            <div class="metric-group">
+                <div class="metric-meta">
+                    <span class="metric-label">Evapotranspiration Factor (ETc)</span>
+                    <span class="metric-value" style="color:var(--text-main)">1.8 mm / Day (Reduced Demand)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCADA RULES ENGINE -->
+        <div class="card col-span-2">
+            <div class="card-title">SCADA Core Rules Optimizer</div>
+            <div class="decision-box" id="decision-output">
+                <div class="decision-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    System Status Nominal
+                </div>
+                <div class="decision-text" id="decision-text-content">
+                    Closed-loop optimization routine checking telemetry metrics. No immediate anomalies detected across primary or secondary infrastructure blocks.
+                </div>
+            </div>
+        </div>
+
+        <!-- ACTUATORS FIELD CONTROL -->
+        <div class="card col-span-4">
+            <div class="card-title">Physical Actuator Layer Matrix (Direct Modbus Field Control)</div>
+            
+            <div class="control-row" id="row-reg-01">
+                <div class="control-info">
+                    <h4>Main Intake Sluice Regulator Gate (Reg-01)</h4>
+                    <span id="txt-reg-01">Modbus Register ID: 40012 · Verified Gate Aperture Status: 15% Open</span>
+                </div>
+                <button class="action-btn" onclick="toggleActuator('reg-01')">Force Manual Override</button>
+            </div>
+
+            <div class="control-row active-row" id="row-gate-04">
+                <div class="control-info">
+                    <h4>Drainage Cross-Cut Spillway Gate (Gate-04)</h4>
+                    <span id="txt-gate-04">Modbus Register ID: 40016 · Automated Override: 100% Fully Open</span>
+                </div>
+                <button class="action-btn active" onclick="toggleActuator('gate-04')">Manual Override Active</button>
+            </div>
+
+            <div class="control-row" id="row-pump-b">
+                <div class="control-info">
+                    <h4>Zone 02 Auxiliary Lift Pumping Station (Pump-B)</h4>
+                    <span id="txt-pump-b">VFD Node Endpoint: 102 · Safe Operating Status: Idle</span>
+                </div>
+                <button class="action-btn" onclick="toggleActuator('pump-b')">Force Start Pump</button>
+            </div>
+        </div>
+
+    <!-- FIELD INTERACTION LOGIC AND SIMULATION STACK -->
+    <script>
+        const actuatorStates = {
+            'reg-01': false,
+            'gate-04': true,
+            'pump-b': false
+        };
+
+        function toggleActuator(id) {
+            actuatorStates[id] = !actuatorStates[id];
+            const row = document.getElementById(`row-${id}`);
+            const btn = row.querySelector('.action-btn');
+            const txt = document.getElementById(`txt-${id}`);
+
+            if (actuatorStates[id]) {
+                row.classList.add('active-row');
+                btn.classList.add('active');
+                if (id === 'reg-01') { btn.innerText = "Manual Override Active"; txt.innerText = "Modbus Register ID: 40012 · Manual State: FORCE CLOSE (0%)"; }
+                if (id === 'gate-04') { btn.innerText = "Manual Override Active"; txt.innerText = "Modbus Register ID: 40016 · Automated Override: 100% Fully Open"; }
+                if (id === 'pump-b') { btn.innerText = "Pump Running"; txt.innerText = "VFD Node Endpoint: 102 · Forced Status: Operating at 50Hz"; }
+            } else {
+                row.classList.remove('active-row');
+                btn.classList.remove('active');
+                if (id === 'reg-01') { btn.innerText = "Force Manual Override"; txt.innerText = "Modbus Register ID: 40012 · Verified Gate Aperture Status: 15% Open"; }
+                if (id === 'gate-04') { btn.innerText = "Force Manual Override"; txt.innerText = "Modbus Register ID: 40016 · Regular Gate Status: Closed"; }
+                if (id === 'pump-b') { btn.innerText = "Force Start Pump"; txt.innerText = "VFD Node Endpoint: 102 · Safe Operating Status: Idle"; }
+            }
+            evaluateRules();
+        }
+
+        function evaluateRules() {
+            const decisionBox = document.getElementById('decision-output');
+            const textContent = document.getElementById('decision-text-content');
+            
+            if (actuatorStates['gate-04'] && !actuatorStates['pump-b']) {
+                decisionBox.style.backgroundColor = "var(--primary-light)";
+                decisionBox.style.borderColor = "#c2e6cf";
+                textContent.innerHTML = "<b>Pre-Emptive Drainage Routine Active:</b> By synthesizing incoming 48mm weather models alongside current drainage heights, the SiMS system has locked Gate-04 open to drop basin elevation securely.";
+            } else if (actuatorStates['pump-b']) {
+                decisionBox.style.backgroundColor = "#fff9eb";
+                decisionBox.style.borderColor = "var(--accent-warning)";
+                textContent.innerHTML = "<b>Manual Core Override Detected:</b> Auxiliary Lift Pump-B has been engaged by operator request. Automated closed-loop balance calculation is paused for Zone 02.";
+            } else {
+                decisionBox.style.backgroundColor = "var(--bg-card)";
+                decisionBox.style.borderColor = "var(--border-color)";
+                textContent.innerHTML = "<b>SiMS Base Program:</b> System processing values normally. Water levels are running within standard operational distribution matrices.";
+            }
+        }
+
+        setInterval(() => {
+            const intakeVal = (3.35 + Math.random() * 0.15).toFixed(2);
+            const drainageVal = (2.80 + Math.random() * 0.12).toFixed(2);
+            
+            document.getElementById('val-intake').innerHTML = `${intakeVal} m <span style="font-weight:normal; font-size:12px; color:var(--text-muted)">/ 4.5m limit</span>`;
+            document.getElementById('val-drainage').innerHTML = `${drainageVal} m <span style="font-weight:normal; font-size:12px; color:var(--text-muted)">/ 3.5m limit</span>`;
+            
+            document.getElementById('bar-intake').style.width = `${(intakeVal / 4.5) * 100}%`;
+            document.getElementById('bar-drainage').style.width = `${(drainageVal / 3.5) * 100}%`;
+
+            const z1Height = Math.floor(60 + Math.random() * 20);
+            const z2Height = Math.floor(25 + Math.random() * 15);
+            const z3Height = Math.floor(90 + Math.random() * 15);
+            const avgHeight = Math.floor((z1Height + z2Height + z3Height) / 3);
+
+            document.getElementById('rect-z1').setAttribute('y', 150 - z1Height);
+            document.getElementById('rect-z1').setAttribute('height', z1Height);
+            document.getElementById('rect-z2').setAttribute('y', 150 - z2Height);
+            document.getElementById('rect-z2').setAttribute('height', z2Height);
+            document.getElementById('rect-z3').setAttribute('y', 150 - z3Height);
+            document.getElementById('rect-z3').setAttribute('height', z3Height);
+            document.getElementById('rect-avg').setAttribute('y', 150 - avgHeight);
+            document.getElementById('rect-avg').setAttribute('height', avgHeight);
+
+            const p1 = `M 0 ${90 + Math.random()*20} Q 50 ${70 + Math.random()*20}, 100 ${85 + Math.random()*15} T 200 ${50 + Math.random()*20} T 300 ${40 + Math.random()*15} T 400 ${70 + Math.random()*15}`;
+            document.getElementById('trend-line-1').setAttribute('d', p1);
+
+        }, 3000);
+
+        evaluateRules();
+    </script>
+</body>
+</html>
