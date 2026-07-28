@@ -5,13 +5,13 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	
-	<!--CSS for Bootstrap, Bootstrap Icons, Fontawesome, Leaflet, Leaflet Locate Control -->
+	<!--CSS for Bootstrap, Bootstrap Icons, Fontawesome, Leaflet, Leaflet Locate Control, Leaflet Search -->
 	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
 	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
 	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.css" />	
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.0/css/all.min.css">
-	
+	<link rel="stylesheet" href="css/leaflet-search.css">
 	<!--Favicon-->
     <link rel="icon" type="image/x-icon" href="assets/img/favicon.ico" />
 	
@@ -182,12 +182,13 @@
 	<div id='map'></div>
 </body>
 	
-	<!--JS file for Bootstrap, jquery, proj4, leaflet, leaflet locate control-->
+	<!--JS file for Bootstrap, jquery, proj4, leaflet, leaflet locate control, leaflet search-->
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
 	<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
 	<script src="https://cdn.jsdelivr.net/npm/proj4/dist/proj4.js"></script>
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 	<script src="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.js" charset="utf-8"></script>
+	<script src="js/leaflet-search.js"></script>
 	
 	<!--Custom Script-->
 	<script src="js/bangladesh-projections.js"></script>
@@ -325,6 +326,48 @@
 		}
 		L.control.watermark({ position: 'bottomright' }).addTo(map);
 		*/
+		
+		//Add Geocode Search
+		function processSearchResults(searchResults) {
+			const propName = this.options.propertyName;
+			const propLoc = this.options.propertyLoc;
+			const processedResults = {};
+			for (let location of searchResults) {
+				const locationName = this._getPath(location, propName);
+				processedResults[locationName] = L.latLng(
+					location[propLoc[0]],
+					location[propLoc[1]]
+				);
+				processedResults[locationName].__boundingBox__ = [
+					[location.boundingbox[0],
+					 location.boundingbox[2]].map(parseFloat),
+					[location.boundingbox[1],
+					 location.boundingbox[3]].map(parseFloat)
+				];
+			}
+			return processedResults;
+		}
+		map.addControl(
+        new L.Control.Search({
+			position: 'topright',
+            autoCollapse: true,
+            autoResize: false,
+            autoType: false,
+            collapsed: true,
+            firstTipSubmit: true,
+            formatData: processSearchResults,
+            jsonpParam: "json_callback",
+            marker: null,
+            minLength: 2,
+            moveToLocation: function (location) {
+                map.fitBounds(location.__boundingBox__);
+            },
+            propertyLoc: ["lat", "lon"],
+            propertyName: "display_name",
+            textPlaceholder: "Searches for a location",
+            url: "https://nominatim.openstreetmap.org/search?format=json&q={s}",
+        }))
+		
 		
 		//Addining Location Control
 		let lc = L.control.locate({
