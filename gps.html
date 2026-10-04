@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.0/css/all.min.css">
 	<link rel="stylesheet" href="css/leaflet-search.css">
 	
+	
 	<!--Favicon-->
     <link rel="icon" type="image/x-icon" href="assets/img/favicon.ico" />
 	
@@ -190,6 +191,7 @@
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 	<script src="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.js" charset="utf-8"></script>
 	<script src="js/leaflet-search.min.js"></script>
+
 	
 	<!--Custom Script-->
 	<script src="js/bangladesh-projections.js"></script>
@@ -327,6 +329,30 @@
 		}
 		L.control.watermark({ position: 'bottomright' }).addTo(map);
 		*/
+				
+		//Addining Location Control
+		let lc = L.control.locate({
+			position: 'topright',
+			strings: {
+				title: "Locate"
+			},
+			locateOptions: {
+			   enableHighAccuracy: true
+			},
+			markerStyle: {
+				fillColor: '#CB8427'
+			},
+			circleStyle: {
+				fillColor: '#CB8427'
+			},
+			compassStyle: {
+				fillColor: '#CB8427'
+			},
+			icon: 'bi bi-geo-alt-fill' ,
+			iconLoading: 'fa fa-spinner fa-spin',
+			maxZoom: 10,
+
+		}).addTo(map);
 		
 		//Add Geocode Search
 		function processSearchResults(searchResults) {
@@ -369,30 +395,6 @@
             url: "https://nominatim.openstreetmap.org/search?format=json&q={s}",
         }))
 		
-		
-		//Addining Location Control
-		let lc = L.control.locate({
-			position: 'topright',
-			strings: {
-				title: "Locate"
-			},
-			locateOptions: {
-			   enableHighAccuracy: true
-			},
-			markerStyle: {
-				fillColor: '#CB8427'
-			},
-			circleStyle: {
-				fillColor: '#CB8427'
-			},
-			compassStyle: {
-				fillColor: '#CB8427'
-			},
-			icon: 'bi bi-geo-alt-fill' ,
-			iconLoading: 'fa fa-spinner fa-spin',
-			maxZoom: 10,
-
-		}).addTo(map);
 		
 		
 		// Update coordinates on mouseclick
