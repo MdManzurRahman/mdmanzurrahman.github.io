@@ -1,6 +1,6 @@
 //Script Written By: Md Manzur Rahman, Sub-Divisional Engineer (Civil), Bangladesh Water Development Board, Bangladesh
 //Date: 14-February-2022
-//Javascript Dependency: proj4js (https://github.com/proj4js/proj4js), leafletjs, turfjs, shp-write
+//Javascript Dependency: proj4js (https://github.com/proj4js/proj4js), leafletjs, turfjs, @mapbox/shp-write
 
 
 var coords = []
@@ -420,7 +420,9 @@ function getLeafletCoordsFromTurf(point) {
 }
 
 function downloadFile(content, filename, mimeType) {
-	var blob = new Blob([content], { type: mimeType || "application/octet-stream" });
+	var blob = (content instanceof Blob)
+		? content
+		: new Blob([content], { type: mimeType || "application/octet-stream" });
 	var url = window.URL.createObjectURL(blob);
 	var download_link = document.createElement("a");
 	download_link.href = url;
@@ -440,15 +442,16 @@ function downloadFile(content, filename, mimeType) {
 function downloadShapefileZip(geojson, name) {
 	var options = {
 		folder: name,
-		types: { line: name }
+		types: { line: name },
+		outputType: "blob"
 	};
-	var base64 = shpwrite.zip(geojson, options);
-	var binary = atob(base64);
-	var bytes = new Uint8Array(binary.length);
-	for (var i = 0; i < binary.length; i++) {
-		bytes[i] = binary.charCodeAt(i);
-	}
-	downloadFile(bytes, name + ".zip", "application/zip");
+
+	Promise.resolve(shpwrite.zip(geojson, options)).then(function (zipBlob) {
+		downloadFile(zipBlob, name + ".zip", "application/zip");
+	}).catch(function (err) {
+		console.error("Shapefile export failed:", err);
+		alert("Could not generate shapefile ZIP.");
+	});
 }
 
 function geoJSONToKML(geojson, docName) {
