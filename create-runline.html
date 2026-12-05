@@ -26,6 +26,9 @@
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
 	
     <style type="text/css">
+		:root {
+			--panel-width: min(340px, calc(70vw - 28px));
+		}
 		html,body{height:100%; margin:0; padding:0;}
 		.map-page {
 			position: relative;
@@ -39,9 +42,10 @@
 			z-index: 1000;
 			display: flex;
 			align-items: flex-start;
+			max-width: 70vw;
 		}
 		.side-panel {
-			width: 340px;
+			width: var(--panel-width);
 			max-height: calc(100vh - 20px);
 			overflow-y: auto;
 			overflow-x: hidden;
@@ -51,8 +55,9 @@
 			transition: width 0.35s ease, opacity 0.3s ease;
 		}
 		.side-panel-content {
-			width: 340px;
+			width: var(--panel-width);
 			padding: 15px;
+			box-sizing: border-box;
 		}
 		.side-panel-wrapper.collapsed .side-panel {
 			width: 0;
@@ -61,6 +66,7 @@
 			box-shadow: none;
 		}
 		.side-panel-toggle {
+			flex-shrink: 0;
 			width: 28px;
 			height: 64px;
 			border: none;
