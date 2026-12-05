@@ -5,6 +5,8 @@
 
 var coords = []
 var transectLinesJson = null
+var transectLabelsLayer = L.layerGroup()
+var labelsVisible = true
 
 $(function () {
 	$("#upload").bind("click", function () {
@@ -28,12 +30,6 @@ $(function () {
 					for (var i = 0; i < coordinates.length; i++){
 						var lat = Number(coordinates[i].split(",")[1])
 						var lon = Number(coordinates[i].split(",")[0])
-						//est = convert_coordinate(convertFromVal, convertToVal, lon, lat)[1].toFixed(0)
-						//nrt = convert_coordinate(convertFromVal, convertToVal, lon, lat)[0].toFixed(0)
-						//latitude.push(lat)
-						//longitude.push(lon)
-						//easting.push(est)
-						//northing.push(nrt)
 						coords.push([lat,lon])
 					}
 					//console.log(coords)
@@ -42,8 +38,6 @@ $(function () {
 					var jsonLine=l.toGeoJSON();
 					//console.log(jsonLine);
 					var length = turf.lineDistance(jsonLine, 'kilometers');
-					//var dist=Math.floor(length);
-					//console.log("Shape Length", length, "km")
 					
 					//create a blank intermediate point featurecollection
 					var interimPointsJson = {
@@ -62,15 +56,26 @@ $(function () {
 						"type": "FeatureCollection",
 						"features": []
 					};
+
+					//Clear any previous labels
+					transectLabelsLayer.clearLayers();
 					
-					
+					//Build distances starting at 0 and always including the end of the polyline
+					var distances = [];
+					for (let i = 0; i * transectInterval <= length; i++) {
+						distances.push(i * transectInterval);
+					}
+					if (distances.length === 0 || (length - distances[distances.length - 1]) > 1e-6) {
+						distances.push(length);
+					}
+
 					//Create HTML table for visualiztion of Data and download as csv
 					console.log("sl","Easting", "Northing", "Location")
 					var table_html = '<table class="table table-bordered table-hover p-2">';
 					table_html += '<tr><th>SL</th><th>Easting</th><th>Northing</th><th>Location</th></tr>';
 					
-					for(let i = 0; i <= length / transectInterval; i++){
-						var currentDist = i * transectInterval;
+					for (let idx = 0; idx < distances.length; idx++) {
+						var currentDist = distances[idx];
 						var backDist = Math.max(0, currentDist - (0.01 * transectInterval));
 						var foreDist = Math.min(length, currentDist + (0.01 * transectInterval));
 
@@ -103,8 +108,8 @@ $(function () {
 						var latLeft = adjacentLeft.geometry.coordinates[1] //turfjs lat is in second position
 						var estLeft = convert_coordinate(convertFromVal, convertToVal, lonLeft, latLeft)[0].toFixed(2)
 						var nrtLeft = convert_coordinate(convertFromVal, convertToVal, lonLeft, latLeft)[1].toFixed(2)
-						console.log(i*2+1, estLeft, nrtLeft, "Left")
-						table_html += `<tr><td>${i*2+1}</td><td>${estLeft}</td><td>${nrtLeft}</td><td>Left</td></tr>`;
+						console.log(idx*2+1, estLeft, nrtLeft, "Left")
+						table_html += `<tr><td>${idx*2+1}</td><td>${estLeft}</td><td>${nrtLeft}</td><td>Left</td></tr>`;
 
 						
 						//Right Point
@@ -112,20 +117,28 @@ $(function () {
 						var latRight = adjacentRight.geometry.coordinates[1] //turfjs lat is in second position
 						var estRight = convert_coordinate(convertFromVal, convertToVal, lonRight, latRight)[0].toFixed(2)
 						var nrtRight = convert_coordinate(convertFromVal, convertToVal, lonRight, latRight)[1].toFixed(2)
-						console.log(i*2+2, estRight, nrtRight, "Right")
-						table_html += `<tr><td>${i*2+2}</td><td>${estRight}</td><td>${nrtRight}</td><td>Right</td></tr>`;
+						console.log(idx*2+2, estRight, nrtRight, "Right")
+						table_html += `<tr><td>${idx*2+2}</td><td>${estRight}</td><td>${nrtRight}</td><td>Right</td></tr>`;
 						
-						var transectName = "xs" + (i * transectIntervalMeters);
+						var transectName = "xs" + Math.round(currentDist * 1000);
 						var transectLine = turf.lineString(
 							[adjacentLeft.geometry.coordinates, adjacentRight.geometry.coordinates],
 							{ name: transectName }
 						);
 						transectLinesJson.features.push(transectLine);
-						
+
+						//Add label tooltip at the centerline point of the transect
+						var labelLatLng = getLeafletCoordsFromTurf(interimPoint);
+						L.tooltip({ permanent: true, direction: 'center' })
+							.setLatLng(labelLatLng)
+							.setContent(transectName)
+							.addTo(transectLabelsLayer);
 					}
-					//console.log(interimPoints.features[0].geometry.coordinates)
-					//L.geoJson(transectPointsJson).addTo(map);
+
 					L.geoJson(transectLinesJson).setStyle({color: 'red', weight: 2}).addTo(map);
+					if (labelsVisible) {
+						transectLabelsLayer.addTo(map);
+					}
 					map.fitBounds(l.getBounds())
 					console.log(transectPointsJson.features)
 					
@@ -309,3 +322,37 @@ var layerGoogleMapSatelliteHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=
 
 //Add Basemap to Leaflet Map
 map.addLayer(layerGoogleMapSatelliteHybrid);
+
+//Leaflet control to toggle transect labels ON/OFF
+var LabelToggleControl = L.Control.extend({
+	options: {
+		position: 'topright'
+	},
+	onAdd: function (map) {
+		var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+		var btn = L.DomUtil.create('a', '', container);
+		btn.href = '#';
+		btn.title = 'Toggle Transect Labels';
+		btn.style.width = 'auto';
+		btn.style.padding = '0 10px';
+		btn.style.fontWeight = 'bold';
+		btn.innerHTML = 'Labels: ON';
+
+		L.DomEvent.disableClickPropagation(container);
+		L.DomEvent.on(btn, 'click', function (e) {
+			L.DomEvent.preventDefault(e);
+			labelsVisible = !labelsVisible;
+			if (labelsVisible) {
+				transectLabelsLayer.addTo(map);
+				btn.innerHTML = 'Labels: ON';
+			} else {
+				map.removeLayer(transectLabelsLayer);
+				btn.innerHTML = 'Labels: OFF';
+			}
+		});
+
+		return container;
+	}
+});
+
+map.addControl(new LabelToggleControl());
