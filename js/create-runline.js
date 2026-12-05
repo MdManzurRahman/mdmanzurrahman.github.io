@@ -320,8 +320,30 @@ var layerGoogleMapSatelliteHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=
 	maxZoom: 20
 });
 
-//Add Basemap to Leaflet Map
+//Add Default Basemap to Leaflet Map
 map.addLayer(layerGoogleMapSatelliteHybrid);
+
+//Basemap Switcher Control
+var baseMaps = {
+	"Google Satellite Hybrid": layerGoogleMapSatelliteHybrid,
+	"Google Streets": layerGoogleMap,
+	"Esri World Imagery": Esri_WorldImagery,
+	"Esri World Gray": esriWorldGray,
+	"CartoDB Light": layerCartoDB,
+	"OpenStreetMap": lyrOSM
+};
+L.control.layers(baseMaps, null, { position: 'topright' }).addTo(map);
+
+//Leaflet GPS Locate Control (toggles GPS tracking ON/OFF)
+var locateControl = L.control.locate({
+	position: 'topleft',
+	strings: {
+		title: 'Toggle GPS Location ON/OFF'
+	},
+	locateOptions: {
+		enableHighAccuracy: true
+	}
+}).addTo(map);
 
 //Leaflet control to toggle transect labels ON/OFF
 var LabelToggleControl = L.Control.extend({
