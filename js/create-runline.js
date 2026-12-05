@@ -225,6 +225,29 @@ function generateTransectsFromCoords(lineCoords, existingLayer) {
 }
 
 $(function () {
+	// Toggle Download Transects menu
+	$("#downloadTransects").on("click", function (e) {
+		e.preventDefault();
+		e.stopPropagation();
+		if ($(this).prop("disabled")) return;
+		$("#downloadPolylineMenu").removeClass("show");
+		$("#downloadTransectsMenu").toggleClass("show");
+	});
+
+	// Toggle Download Polyline menu
+	$("#downloadPolyline").on("click", function (e) {
+		e.preventDefault();
+		e.stopPropagation();
+		if ($(this).prop("disabled")) return;
+		$("#downloadTransectsMenu").removeClass("show");
+		$("#downloadPolylineMenu").toggleClass("show");
+	});
+
+	// Close menus after clicking any download option
+	$("#downloadTransectsMenu .dropdown-item, #downloadPolylineMenu .dropdown-item").on("click", function () {
+		$("#downloadTransectsMenu, #downloadPolylineMenu").removeClass("show");
+	});
+
 	// Toggle between KML upload and Draw on Map
 	$('input[name="inputMode"]').change(function () {
 		var mode = $(this).val();
