@@ -6,6 +6,7 @@
 var coords = []
 var drawnCoords = []
 var drawnPolyline = null
+var uploadedPolyline = null
 var vertexMarkers = []
 var isDrawing = false
 var transectLinesJson = null
@@ -248,6 +249,77 @@ $(function () {
 		$("#downloadTransectsMenu, #downloadPolylineMenu").removeClass("show");
 	});
 
+	// Immediately preview and zoom to uploaded KML polyline
+	$("#fileUpload").on("change", function () {
+		var file = this.files[0];
+		if (!file) return;
+
+		if (!file.name.toLowerCase().endsWith(".kml")) {
+			alert("Please upload a valid .kml file.");
+			return;
+		}
+
+		if (typeof FileReader === "undefined") {
+			alert("This browser does not support HTML5.");
+			return;
+		}
+
+		var reader = new FileReader();
+		reader.onload = function (e) {
+			try {
+				var parser = new DOMParser();
+				var xmlDoc = parser.parseFromString(e.target.result, "text/xml");
+
+				// Prefer LineString coordinates; fall back to any coordinates tag
+				var coordNodes = xmlDoc.querySelectorAll("LineString coordinates");
+				if (!coordNodes.length) {
+					coordNodes = xmlDoc.getElementsByTagName("coordinates");
+				}
+				if (!coordNodes.length) {
+					alert("No coordinates found in the KML file.");
+					return;
+				}
+
+				var rawText = coordNodes[0].textContent.trim();
+				var rawPoints = rawText.split(/\s+/);
+				coords = [];
+
+				for (var i = 0; i < rawPoints.length; i++) {
+					var parts = rawPoints[i].split(",");
+					if (parts.length >= 2) {
+						var lon = parseFloat(parts[0]);
+						var lat = parseFloat(parts[1]);
+						if (!isNaN(lat) && !isNaN(lon)) {
+							coords.push([lat, lon]);
+						}
+					}
+				}
+
+				if (coords.length < 2) {
+					alert("Could not find a valid polyline in the KML file.");
+					return;
+				}
+
+				if (uploadedPolyline) {
+					map.removeLayer(uploadedPolyline);
+				}
+
+				uploadedPolyline = L.polyline(coords, { color: '#3388ff', weight: 3 }).addTo(map);
+				updatePolylineGeoJSON(uploadedPolyline);
+
+				var kmlBounds = uploadedPolyline.getBounds();
+				if (kmlBounds.isValid()) {
+					map.invalidateSize();
+					map.fitBounds(kmlBounds, { padding: [40, 40], maxZoom: 18 });
+				}
+			} catch (err) {
+				console.error("KML parse error:", err);
+				alert("Failed to read the KML file.");
+			}
+		};
+		reader.readAsText(file);
+	});
+
 	// Toggle between KML upload and Draw on Map
 	$('input[name="inputMode"]').change(function () {
 		var mode = $(this).val();
@@ -319,25 +391,8 @@ $(function () {
 		}
 
 		// KML Upload mode
-		var regex = /^([a-zA-Z0-9\s_\\.\-:])+(.kml)$/;
-		if (regex.test($("#fileUpload").val().toLowerCase())) {
-			if (typeof (FileReader) != "undefined") {
-				var reader = new FileReader();
-				reader.onload = function (e) {
-					var xmlDoc = $.parseXML(e.target.result);
-					var coordinates = $(xmlDoc).find("coordinates")[0].innerHTML.trim().split(" ");
-					coords = [];
-					for (var i = 0; i < coordinates.length; i++) {
-						var lat = Number(coordinates[i].split(",")[1]);
-						var lon = Number(coordinates[i].split(",")[0]);
-						coords.push([lat, lon]);
-					}
-					generateTransectsFromCoords(coords, null);
-				};
-				reader.readAsText($("#fileUpload")[0].files[0]);
-			} else {
-				alert("This browser does not support HTML5.");
-			}
+		if (uploadedPolyline && coords.length >= 2) {
+			generateTransectsFromCoords(coords, uploadedPolyline);
 		} else {
 			alert("Please upload a valid KML file.");
 		}
@@ -480,16 +535,12 @@ var defaultLat = 23.751304243418687;
 var defaultLon = 90.38852600972048;
 var defaultZoom = 7;
 
-var bounds = new L.LatLngBounds(new L.LatLng(19, 87), new L.LatLng(27, 93));
-
 //Defining a leaflet map object
 var map = L.map('mapdiv', {
 	center: [defaultLat, defaultLon],
 	zoom: defaultZoom,
 	zoomControl: true,
-	attributionControl: true,
-	maxBounds: bounds,
-	maxBoundsViscosity: 0.1
+	attributionControl: true
 });
 
 //Add vertex on map click while drawing
