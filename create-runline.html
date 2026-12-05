@@ -282,8 +282,8 @@
 						<input class="btn btn-success btn-sm" type="button" id="upload" value="Compute" />
 						<input type="button" id="downloadCSV" class="btn btn-primary btn-sm" value="Download CSV" disabled />
 
-						<div class="dropdown">
-							<button class="btn btn-secondary btn-sm dropdown-toggle w-100" type="button" id="downloadTransects" data-bs-toggle="dropdown" aria-expanded="false" disabled>
+						<div class="dropup">
+							<button class="btn btn-secondary btn-sm dropdown-toggle w-100" type="button" id="downloadTransects" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" disabled>
 								Download Transects
 							</button>
 							<ul class="dropdown-menu w-100" aria-labelledby="downloadTransects">
@@ -293,8 +293,8 @@
 							</ul>
 						</div>
 
-						<div class="dropdown">
-							<button class="btn btn-info btn-sm dropdown-toggle w-100 text-white" type="button" id="downloadPolyline" data-bs-toggle="dropdown" aria-expanded="false" disabled>
+						<div class="dropup">
+							<button class="btn btn-info btn-sm dropdown-toggle w-100 text-white" type="button" id="downloadPolyline" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" disabled>
 								Download Polyline
 							</button>
 							<ul class="dropdown-menu w-100" aria-labelledby="downloadPolyline">
@@ -366,8 +366,8 @@
 	<script src='https://unpkg.com/@turf/turf@6/turf.min.js'></script>
 	<script src="https://unpkg.com/shp-write@0.3.2/shpwrite.js"></script>
 	
-	<script src="js/bangladesh-projections.js"></script>
-	<script src="js/create-runline.js"></script>
+	<script src="bangladesh-projections.js"></script>
+	<script src="create-runline.js"></script>
 	<script>
 		// Prevent map drag/zoom/click when interacting with UI panels or End Drawing button
 		var sidePanelWrapper = document.getElementById('sidePanelWrapper');
@@ -380,6 +380,15 @@
 
 		var endDrawBtn = document.getElementById('endDrawBtn');
 		L.DomEvent.disableClickPropagation(endDrawBtn);
+
+		// Ensure Bootstrap dropdowns toggle reliably on mobile inside Leaflet
+		document.querySelectorAll('#sidePanelWrapper [data-bs-toggle="dropdown"]').forEach(function (el) {
+			var dd = new bootstrap.Dropdown(el);
+			el.addEventListener('click', function (e) {
+				e.stopPropagation();
+				dd.toggle();
+			});
+		});
 
 		// Toggle side panel open/closed
 		document.getElementById('togglePanelBtn').addEventListener('click', function () {

@@ -326,16 +326,36 @@ function getLeafletCoordsFromTurf(point) {
 	return turf.getCoords(point).slice().reverse();
 }
 
-
 function downloadFile(content, filename, mimeType) {
-	var blob = new Blob([content], {type: mimeType});
+	var blob = new Blob([content], { type: mimeType || "application/octet-stream" });
+	var url = window.URL.createObjectURL(blob);
 	var download_link = document.createElement("a");
+	download_link.href = url;
 	download_link.download = filename;
-	download_link.href = window.URL.createObjectURL(blob);
+	download_link.rel = "noopener";
 	download_link.style.display = "none";
 	document.body.appendChild(download_link);
 	download_link.click();
-	document.body.removeChild(download_link);
+
+	// Delay cleanup so mobile browsers have time to initiate the download
+	setTimeout(function () {
+		document.body.removeChild(download_link);
+		window.URL.revokeObjectURL(url);
+	}, 1000);
+}
+
+function downloadShapefileZip(geojson, name) {
+	var options = {
+		folder: name,
+		types: { line: name }
+	};
+	var base64 = shpwrite.zip(geojson, options);
+	var binary = atob(base64);
+	var bytes = new Uint8Array(binary.length);
+	for (var i = 0; i < binary.length; i++) {
+		bytes[i] = binary.charCodeAt(i);
+	}
+	downloadFile(bytes, name + ".zip", "application/zip");
 }
 
 function geoJSONToKML(geojson, docName) {
@@ -362,95 +382,68 @@ function geoJSONToKML(geojson, docName) {
 	return kmlParts.join('\n');
 }
 
-function downloadCSVFile(csv, filename) {
-	var csv_file, download_link;
-	csv_file = new Blob([csv], {type: "text/csv"});
-	download_link = document.createElement("a");
-	download_link.download = filename;
-	download_link.href = window.URL.createObjectURL(csv_file);
-	download_link.style.display = "none";
-	document.body.appendChild(download_link);
-	download_link.click();
-}
-
 function htmlToCSV(html, filename) {
 	var data = [];
 	var rows = document.querySelectorAll("table tr");
 	for (var i = 0; i < rows.length; i++) {
 		var row = [], cols = rows[i].querySelectorAll("td, th");
-		 for (var j = 0; j < cols.length; j++) {
-				row.push(cols[j].innerText);
-				 }
-		data.push(row.join(","));		
+		for (var j = 0; j < cols.length; j++) {
+			row.push(cols[j].innerText);
+		}
+		data.push(row.join(","));
 	}
-
-	downloadCSVFile(data.join("\n"), filename);
+	downloadFile(data.join("\n"), filename, "text/csv");
 }
 
-$( "#downloadCSV" ).click(function(){
+$("#downloadCSV").click(function () {
 	var html = document.querySelector("table").outerHTML;
 	htmlToCSV(html, "runline.csv");
 });
 
 // Transects Downloads
-$("#downloadGeoJSON").click(function(e){
+$("#downloadGeoJSON").click(function (e) {
 	e.preventDefault();
 	if (!transectLinesJson || !transectLinesJson.features.length) return;
 	downloadFile(JSON.stringify(transectLinesJson, null, 2), "transects.geojson", "application/geo+json");
 });
 
-$("#downloadKML").click(function(e){
+$("#downloadKML").click(function (e) {
 	e.preventDefault();
 	if (!transectLinesJson || !transectLinesJson.features.length) return;
 	var kml = geoJSONToKML(transectLinesJson, "Transects");
 	downloadFile(kml, "transects.kml", "application/vnd.google-earth.kml+xml");
 });
 
-$("#downloadShapefile").click(function(e){
+$("#downloadShapefile").click(function (e) {
 	e.preventDefault();
 	if (!transectLinesJson || !transectLinesJson.features.length) return;
-	var options = {
-		folder: 'transects',
-		types: {
-			line: 'transects'
-		}
-	};
-	shpwrite.download(transectLinesJson, options);
+	downloadShapefileZip(transectLinesJson, "transects");
 });
 
 // Polyline Downloads
-$("#downloadPolylineGeoJSON").click(function(e){
+$("#downloadPolylineGeoJSON").click(function (e) {
 	e.preventDefault();
 	if (!polylineJson || !polylineJson.features.length) return;
 	downloadFile(JSON.stringify(polylineJson, null, 2), "polyline.geojson", "application/geo+json");
 });
 
-$("#downloadPolylineKML").click(function(e){
+$("#downloadPolylineKML").click(function (e) {
 	e.preventDefault();
 	if (!polylineJson || !polylineJson.features.length) return;
 	var kml = geoJSONToKML(polylineJson, "Polyline");
 	downloadFile(kml, "polyline.kml", "application/vnd.google-earth.kml+xml");
 });
 
-$("#downloadPolylineShapefile").click(function(e){
+$("#downloadPolylineShapefile").click(function (e) {
 	e.preventDefault();
 	if (!polylineJson || !polylineJson.features.length) return;
-	var options = {
-		folder: 'polyline',
-		types: {
-			line: 'polyline'
-		}
-	};
-	shpwrite.download(polylineJson, options);
+	downloadShapefileZip(polylineJson, "polyline");
 });
 
-
-$("#btnReset").click(function(){
+$("#btnReset").click(function () {
 	document.location.reload(true);
 });
 
-
-	
 
 ///////////
 //Leaflet//
@@ -468,13 +461,13 @@ var bounds = new L.LatLngBounds(new L.LatLng(19, 87), new L.LatLng(27, 93));
 
 //Defining a leaflet map object
 var map = L.map('mapdiv', {
-		center: [defaultLat, defaultLon],
-		zoom: defaultZoom,
-		zoomControl:true, 
-		attributionControl:true,
-		maxBounds: bounds,
-		maxBoundsViscosity: 0.1
-	})
+	center: [defaultLat, defaultLon],
+	zoom: defaultZoom,
+	zoomControl: true,
+	attributionControl: true,
+	maxBounds: bounds,
+	maxBoundsViscosity: 0.1
+});
 
 //Add vertex on map click while drawing
 map.on('click', function (e) {
@@ -482,16 +475,15 @@ map.on('click', function (e) {
 	addVertexPoint(e.latlng);
 });
 
-	
 //Basemaps xyz services
 var lyrOSM = L.tileLayer('http://{s}.tile.osm.org/{z}/{x}/{y}.png');
 var layerCartoDB = L.tileLayer('http://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', {
 	attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="http://cartodb.com/attributions">CartoDB</a>'
 });
 var esriWorldGray = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-		attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
-		maxZoom: 16
-	});
+	attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+	maxZoom: 16
+});
 var Esri_WorldImagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
 	attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
 });
