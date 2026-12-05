@@ -9,11 +9,13 @@
     integrity="sha512-xodZBNTC5n17Xt2atTPuE1HxjVMSvLVW9ocqUKLsCC5CXdbqCmblAshOMAS6/keqq/sMZMZ19scR4PsZChSR7A=="
     crossorigin=""/>
 	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.css" />
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
 	
     <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"
     integrity="sha512-XQoYMqMTK8LvdxXYG3nZ448hOEQiglfqkJs1NOQV44cWnUrBc8PkAOcXy20w0vlaXaVUearIOBhiXZ5V3ynxwA=="
     crossorigin=""></script>
 	<script src="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.js" charset="utf-8"></script>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 	
 	<!-- Bootstrap CSS -->
     <link
@@ -103,15 +105,38 @@
 					<h5 class="text-center mb-2">Transects Generation Tool</h5>
 					<p class="small mb-2">
 						<b><u>Instruction</u></b><br />
-						Draw a polyline in Google Earth. Remember the drawing direction since it will be required to determine transects drawing side (e.g., Left transects will be drawn perpendicular on the left side of drawing direction). Upload the KML file. Input the <b>Transect Interval</b> in meter (i.e., distance between two consecutive transects). Input the total <b>Transect Size</b> in meter. Select the side of drawing. Choose the projected coordinate system to get the coordinate in Easting, Northing. Finally click <b>Download CSV</b> to download geolocations of left and right point of transects in desired format.
+						Upload a KML polyline or draw one directly on the map. Remember the drawing direction since it determines the transect side (e.g., Left transects are drawn perpendicular on the left side of the drawing direction). Input the <b>Transect Interval</b> and <b>Transect Length</b> in meters, select the side and projection, then click <b>Compute</b>.
 					</p>
 					<p class="small text-center mb-3">
 						Written By: <b><u><a href="https://mdmanzurrahman.github.io">Md Manzur Rahman</a></u></b>, Sub-Divisional Engineer (Civil), Central GIS Directorate, Bangladesh Water Development Board
 					</p>
 
 					<div class="mb-2">
+						<label class="form-label mb-1">Input Method:</label>
+						<div class="btn-group btn-group-sm w-100" role="group" aria-label="Input Method">
+							<input type="radio" class="btn-check" name="inputMode" id="modeKml" value="kml" autocomplete="off" checked>
+							<label class="btn btn-outline-primary" for="modeKml">Upload KML</label>
+
+							<input type="radio" class="btn-check" name="inputMode" id="modeDraw" value="draw" autocomplete="off">
+							<label class="btn btn-outline-primary" for="modeDraw">Draw on Map</label>
+						</div>
+					</div>
+
+					<div class="mb-2" id="kmlUploadGroup">
 						<label class="form-label mb-1" for="fileUpload">KML Upload:</label>
 						<input class="form-control form-control-sm" type="file" id="fileUpload" accept=".kml" />
+					</div>
+
+					<div class="mb-2 d-none" id="drawControlsGroup">
+						<div class="d-flex gap-2">
+							<button type="button" id="startDrawBtn" class="btn btn-outline-success btn-sm flex-grow-1">
+								<i class="bi bi-pencil"></i> Draw Polyline
+							</button>
+							<button type="button" id="clearDrawBtn" class="btn btn-outline-secondary btn-sm">
+								Clear
+							</button>
+						</div>
+						<small id="drawStatus" class="text-muted d-block mt-1">Click "Draw Polyline" and draw on the map.</small>
 					</div>
 
 					<div class="mb-2">
