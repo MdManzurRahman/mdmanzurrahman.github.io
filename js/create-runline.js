@@ -196,12 +196,27 @@ function generateTransectsFromCoords(lineCoords, existingLayer) {
 		);
 		transectLinesJson.features.push(transectLine);
 
-		// Add label tooltip at the centerline point of the transect
-		var labelLatLng = getLeafletCoordsFromTurf(interimPoint);
-		L.tooltip({ permanent: true, direction: 'center' })
-			.setLatLng(labelLatLng)
-			.setContent(transectName)
-			.addTo(transectLabelsLayer);
+		// Compute angle parallel to the transect line and keep text upright
+		var transectBearing = turf.bearing(adjacentLeft, adjacentRight);
+		var labelAngle = transectBearing - 90;
+		while (labelAngle > 90) labelAngle -= 180;
+		while (labelAngle < -90) labelAngle += 180;
+
+		// Place transparent halo label at the midpoint of the transect line, parallel to it
+		var midPoint = turf.midpoint(adjacentLeft, adjacentRight);
+		var labelLatLng = getLeafletCoordsFromTurf(midPoint);
+
+		var labelIcon = L.divIcon({
+			className: 'transect-label-icon',
+			html: '<span class="transect-label-text" style="transform: translate(-50%, -50%) rotate(' + labelAngle.toFixed(1) + 'deg);">' + transectName + '</span>',
+			iconSize: [0, 0],
+			iconAnchor: [0, 0]
+		});
+
+		L.marker(labelLatLng, {
+			icon: labelIcon,
+			interactive: false
+		}).addTo(transectLabelsLayer);
 	}
 
 	L.geoJson(transectLinesJson).setStyle({ color: 'red', weight: 2 }).addTo(map);
