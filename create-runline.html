@@ -90,9 +90,21 @@
 				<input class="btn btn-success" type="button" id="upload" value="Compute" />
 			</div>
 			
-			
 			<div class="col-auto g-3">
 				<input type="button" id="downloadCSV" class="btn btn-primary" value="Download CSV" disabled />
+			</div>
+
+			<div class="col-auto g-3">
+				<div class="dropdown">
+					<button class="btn btn-secondary dropdown-toggle" type="button" id="downloadTransects" data-bs-toggle="dropdown" aria-expanded="false" disabled>
+						Download Transects
+					</button>
+					<ul class="dropdown-menu" aria-labelledby="downloadTransects">
+						<li><a class="dropdown-item" href="#" id="downloadGeoJSON">GeoJSON (.geojson)</a></li>
+						<li><a class="dropdown-item" href="#" id="downloadKML">KML (.kml)</a></li>
+						<li><a class="dropdown-item" href="#" id="downloadShapefile">Shapefile (.zip)</a></li>
+					</ul>
+				</div>
 			</div>
 			
 			<div class="col-auto g-3">
@@ -123,8 +135,9 @@
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/1.4.0/proj4.js" integrity="sha512-9FBAecJh0Z6E49D3yaooSbeH7Br8Pe+jVCsZVfo4alGWOuv5RqKwE5YsCv88Ma0iG8aUGWvfb92zDVJ9ywJPHA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 	<script src='https://unpkg.com/@turf/turf@6/turf.min.js'></script>
+	<script src="https://unpkg.com/shp-write@0.3.2/shpwrite.js"></script>
 	
-	<script src="js/bangladesh-projections-min.js"></script>
-	<script src="js/create-runline-min.js"></script>
+	<script src="js/bangladesh-projections.js"></script>
+	<script src="js/create-runline.js"></script>
 
 </html>
