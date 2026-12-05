@@ -1,14 +1,72 @@
 //Script Written By: Md Manzur Rahman, Sub-Divisional Engineer (Civil), Bangladesh Water Development Board, Bangladesh
 //Date: 14-February-2022
-//Javascript Dependency: proj4js (https://github.com/proj4js/proj4js), leafletjs, leaflet.draw, turfjs, shp-write
+//Javascript Dependency: proj4js (https://github.com/proj4js/proj4js), leafletjs, turfjs, shp-write
 
 
 var coords = []
 var drawnCoords = []
+var drawnPolyline = null
+var vertexMarkers = []
+var isDrawing = false
 var transectLinesJson = null
 var transectLabelsLayer = L.layerGroup()
 var labelsVisible = true
-var drawPolylineHandler = null
+
+var vertexIcon = L.divIcon({
+	className: 'vertex-marker',
+	iconSize: [14, 14],
+	iconAnchor: [7, 7]
+});
+
+function clearDrawnPolyline() {
+	isDrawing = false;
+	map.doubleClickZoom.enable();
+	map.getContainer().style.cursor = '';
+	$("#endDrawBtn").addClass("d-none");
+
+	if (drawnPolyline) {
+		map.removeLayer(drawnPolyline);
+		drawnPolyline = null;
+	}
+	vertexMarkers.forEach(function (m) {
+		map.removeLayer(m);
+	});
+	vertexMarkers = [];
+	drawnCoords = [];
+}
+
+function addVertexPoint(latlng) {
+	var idx = drawnCoords.length;
+	drawnCoords.push([latlng.lat, latlng.lng]);
+
+	if (!drawnPolyline) {
+		drawnPolyline = L.polyline(drawnCoords, { color: '#3388ff', weight: 3 }).addTo(map);
+	} else {
+		drawnPolyline.setLatLngs(drawnCoords);
+	}
+
+	var marker = L.marker(latlng, {
+		draggable: true,
+		icon: vertexIcon
+	}).addTo(map);
+
+	// Prevent clicking an existing vertex from adding a new point or ending drawing
+	marker.on('click', function (ev) {
+		L.DomEvent.stopPropagation(ev);
+	});
+
+	// Drag vertex to edit polyline in real time
+	marker.on('drag', function (ev) {
+		var newPos = ev.target.getLatLng();
+		drawnCoords[idx] = [newPos.lat, newPos.lng];
+		if (drawnPolyline) {
+			drawnPolyline.setLatLngs(drawnCoords);
+		}
+	});
+
+	vertexMarkers.push(marker);
+	$("#drawStatus").text("Points placed: " + drawnCoords.length + ". Drag any point to adjust, or click End Drawing.");
+}
 
 function generateTransectsFromCoords(lineCoords, existingLayer) {
 	var transectIntervalMeters = Number($("#transectInterval").val());
@@ -17,6 +75,12 @@ function generateTransectsFromCoords(lineCoords, existingLayer) {
 	var transectSide = $("#transectSide").val();
 	var convertFromVal = "WGS84";
 	var convertToVal = $("#convertToVal").val();
+
+	// Lock vertex editing once computed
+	vertexMarkers.forEach(function (m) {
+		map.removeLayer(m);
+	});
+	vertexMarkers = [];
 
 	var l = existingLayer ? existingLayer : L.polyline(lineCoords).addTo(map);
 	var jsonLine = l.toGeoJSON();
@@ -138,9 +202,11 @@ $(function () {
 	// Toggle between KML upload and Draw on Map
 	$('input[name="inputMode"]').change(function () {
 		var mode = $(this).val();
-		if (drawPolylineHandler) {
-			drawPolylineHandler.disable();
-		}
+		isDrawing = false;
+		map.doubleClickZoom.enable();
+		map.getContainer().style.cursor = '';
+		$("#endDrawBtn").addClass("d-none");
+
 		if (mode === "kml") {
 			$("#kmlUploadGroup").removeClass("d-none");
 			$("#drawControlsGroup").addClass("d-none");
@@ -150,31 +216,37 @@ $(function () {
 		}
 	});
 
-	// Start drawing polyline on map
+	// Start drawing polyline on map & collapse side panel
 	$("#startDrawBtn").click(function () {
-		drawnItems.clearLayers();
-		drawnCoords = [];
-		if (drawPolylineHandler) {
-			drawPolylineHandler.disable();
+		clearDrawnPolyline();
+		isDrawing = true;
+		map.doubleClickZoom.disable();
+		map.getContainer().style.cursor = 'crosshair';
+
+		$("#sidePanelWrapper").addClass("collapsed");
+		$("#endDrawBtn").removeClass("d-none");
+		$("#drawStatus").text("Click on the map to place points. Drag points to adjust.");
+	});
+
+	// End drawing button
+	$("#endDrawBtn").click(function () {
+		isDrawing = false;
+		map.doubleClickZoom.enable();
+		map.getContainer().style.cursor = '';
+		$("#endDrawBtn").addClass("d-none");
+		$("#sidePanelWrapper").removeClass("collapsed");
+
+		if (drawnCoords.length >= 2) {
+			$("#drawStatus").text("Polyline ready (" + drawnCoords.length + " points). Drag points to fine-tune or click Compute.");
+		} else {
+			$("#drawStatus").text("Need at least 2 points. Click Draw Polyline to try again.");
 		}
-		drawPolylineHandler = new L.Draw.Polyline(map, {
-			shapeOptions: {
-				color: '#3388ff',
-				weight: 3
-			}
-		});
-		drawPolylineHandler.enable();
-		$("#drawStatus").text("Click on the map to place points. Double-click or click the last point to finish.");
 	});
 
 	// Clear drawn polyline
 	$("#clearDrawBtn").click(function () {
-		if (drawPolylineHandler) {
-			drawPolylineHandler.disable();
-		}
-		drawnItems.clearLayers();
-		drawnCoords = [];
-		$("#drawStatus").text('Click "Draw Polyline" and draw on the map.');
+		clearDrawnPolyline();
+		$("#drawStatus").text('Click "Draw Polyline" and click on the map to add points.');
 	});
 
 	// Compute button
@@ -182,12 +254,17 @@ $(function () {
 		var inputMode = $('input[name="inputMode"]:checked').val();
 
 		if (inputMode === "draw") {
+			if (isDrawing) {
+				isDrawing = false;
+				map.doubleClickZoom.enable();
+				map.getContainer().style.cursor = '';
+				$("#endDrawBtn").addClass("d-none");
+			}
 			if (drawnCoords.length < 2) {
-				alert("Please draw a polyline on the map first.");
+				alert("Please draw a polyline with at least 2 points on the map first.");
 				return;
 			}
-			var drawnLayer = drawnItems.getLayers()[0];
-			generateTransectsFromCoords(drawnCoords, drawnLayer);
+			generateTransectsFromCoords(drawnCoords, drawnPolyline);
 			return;
 		}
 
@@ -345,19 +422,10 @@ var map = L.map('mapdiv', {
 		maxBoundsViscosity: 0.1
 	})
 
-//FeatureGroup to store drawn polyline
-var drawnItems = new L.FeatureGroup();
-map.addLayer(drawnItems);
-
-//Capture drawn polyline
-map.on(L.Draw.Event.CREATED, function (e) {
-	drawnItems.clearLayers();
-	var layer = e.layer;
-	drawnItems.addLayer(layer);
-	drawnCoords = layer.getLatLngs().map(function (latlng) {
-		return [latlng.lat, latlng.lng];
-	});
-	$("#drawStatus").text("Polyline drawn (" + drawnCoords.length + " vertices). Click Compute.");
+//Add vertex on map click while drawing
+map.on('click', function (e) {
+	if (!isDrawing) return;
+	addVertexPoint(e.latlng);
 });
 
 	
