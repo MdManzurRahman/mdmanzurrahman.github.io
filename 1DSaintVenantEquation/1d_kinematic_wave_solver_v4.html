@@ -1,0 +1,2532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1D Kinematic Wave Solver (Saint-Venant Approximation)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            ocean: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              200: '#bae0fd',
+              500: '#0284c7',
+              600: '#0369a1',
+              700: '#075985',
+              800: '#0c4a6e',
+              900: '#082f49',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Tabular numerals for crisp alignment in engineering tables */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Clean fraction formatting for mathematical formulas */
+    .math-eq {
+      font-family: 'Times New Roman', Georgia, serif;
+      font-size: 1.05rem;
+      line-height: 1.4;
+      color: #0f172a;
+    }
+    .math-var {
+      font-style: italic;
+      font-weight: 600;
+    }
+    .math-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 0.2rem;
+      font-size: 0.9em;
+    }
+    .math-frac > span:first-child {
+      border-bottom: 1.5px solid #0f172a;
+      padding: 0 0.25rem 0.1rem;
+    }
+    .math-frac > span:last-child {
+      padding: 0.1rem 0.25rem 0;
+    }
+
+    /* Custom subtle scrollbars for data tables */
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Sticky table corner elevation */
+    .sticky-corner {
+      position: sticky;
+      top: 0;
+      left: 0;
+      z-index: 30;
+    }
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-40">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-ocean-700 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Wave SVG Icon -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 7c2-3 4-3 6 0s4 3 6 0 4-3 6 0" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+            1D Kinematic Wave Solver <span class="text-ocean-700 font-semibold">(Saint-Venant Approximation)</span>
+          </h1>
+          <p class="text-xs text-slate-500">
+            Rectangular Open-Channel Routing &bull; Explicit (FTBS) &amp; Implicit (BTBS) Finite Difference Schemes
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button id="btnLoadExample" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-ocean-50 text-ocean-800 border border-ocean-200 hover:bg-ocean-100 active:scale-[0.99] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Load Example (7.2 km Channel)
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Scheme Formula Bar -->
+    <div class="bg-slate-50 border-t border-slate-200/80">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 overflow-x-auto">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <span id="formulaBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-ocean-700 text-white">
+            Explicit (FTBS)
+          </span>
+          <div id="formulaDisplay" class="math-eq whitespace-nowrap"></div>
+        </div>
+        <div class="math-eq text-sm text-slate-600 whitespace-nowrap shrink-0">
+          where <span class="math-var">&alpha;</span> = (<span class="math-var">n</span><span class="math-var">B</span><sup>2/3</sup> / &radic;<span class="math-var">S</span><sub>0</sub>)<sup>3/5</sup>, &nbsp;
+          <span class="math-var">&beta;</span> = 3/5 = 0.6
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex-1">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT SIDEBAR: Inputs & Boundary Condition Table -->
+      <section class="lg:col-span-4 space-y-5">
+
+        <!-- Card 1: Model Parameters -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Hydraulic &amp; Grid Parameters</h2>
+            <span class="text-[11px] font-medium text-slate-500">All values &gt; 0</span>
+          </div>
+
+          <div class="p-5 space-y-4">
+            <!-- Numerical Scheme -->
+            <div>
+              <label for="schemeSelect" class="block text-xs font-semibold text-slate-700 mb-1">Numerical Scheme</label>
+              <select id="schemeSelect"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-ocean-500 focus:border-ocean-500">
+                <option value="explicit">Explicit (FTBS) Scheme</option>
+                <option value="implicit">Implicit (BTBS) Scheme</option>
+              </select>
+            </div>
+
+            <!-- Time Unit Toggle -->
+            <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              <div>
+                <span class="text-xs font-semibold text-slate-700">Time Input Unit (&Delta;t &amp; Runtime)</span>
+                <p id="unitConversionNote" class="text-[11px] text-slate-500 mt-0.5">
+                  Converted to SI seconds in PDE: &Delta;t<sub>s</sub> = &Delta;t<sub>min</sub> &times; 60
+                </p>
+              </div>
+              <div class="inline-flex rounded-lg bg-slate-200 p-0.5 shrink-0" role="group" aria-label="Time Unit">
+                <button type="button" id="unitMinBtn"
+                  class="px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-ocean-800 shadow-sm transition">
+                  min
+                </button>
+                <button type="button" id="unitSecBtn"
+                  class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+                  sec
+                </button>
+              </div>
+            </div>
+
+            <!-- Grid & Time Inputs -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <!-- Space Step -->
+              <div>
+                <label for="inputDx" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Space Step, &Delta;x <span class="text-slate-400 font-normal">(m)</span>
+                </label>
+                <input id="inputDx" type="text" inputmode="decimal" value="900"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputDx" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Time Step -->
+              <div>
+                <label for="inputDt" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Time Step, &Delta;t <span class="time-unit-label text-slate-400 font-normal">(min)</span>
+                </label>
+                <input id="inputDt" type="text" inputmode="decimal" value="3"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputDt" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Simulation Runtime -->
+              <div>
+                <label for="inputRuntime" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Simulation Runtime <span class="time-unit-label text-slate-400 font-normal">(min)</span>
+                </label>
+                <input id="inputRuntime" type="text" inputmode="decimal" value="120"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputRuntime" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Initial Condition Q0 -->
+              <div>
+                <label for="inputQ0" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Initial Condition, Q<sup>0</sup> <span class="text-slate-400 font-normal">(m&sup3;/s)</span>
+                </label>
+                <input id="inputQ0" type="text" inputmode="decimal" value="57"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputQ0" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+            </div>
+
+            <hr class="border-slate-100" />
+
+            <!-- Channel Geometry & Roughness -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <!-- Channel Width B -->
+              <div>
+                <label for="inputB" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Channel Width, B <span class="text-slate-400 font-normal">(m)</span>
+                </label>
+                <input id="inputB" type="text" inputmode="decimal" value="60"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputB" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Channel Length L -->
+              <div>
+                <label for="inputL" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Channel Length, L <span class="text-slate-400 font-normal">(m)</span>
+                </label>
+                <input id="inputL" type="text" inputmode="decimal" value="7200"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputL" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Bed Slope S0 -->
+              <div>
+                <label for="inputS0" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Bed Slope, S<sub>0</sub> <span class="text-slate-400 font-normal">(m/m)</span>
+                </label>
+                <input id="inputS0" type="text" inputmode="decimal" value="0.01"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputS0" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Manning's n -->
+              <div>
+                <label for="inputN" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Manning's Roughness, n
+                </label>
+                <input id="inputN" type="text" inputmode="decimal" value="0.035"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputN" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Excel-Like Left Boundary Condition Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Left Boundary Condition (x<sub>0</sub>)</h2>
+              <p class="text-[11px] text-slate-500 mt-0.5">Auto-expanding &bull; Paste directly from Excel / Sheets</p>
+            </div>
+            <button id="btnClearBC" type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 border border-slate-200 transition">
+              Clear Table
+            </button>
+          </div>
+
+          <div class="p-4">
+            <div class="max-h-72 overflow-y-auto custom-scroll border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 text-xs font-semibold sticky top-0 z-10">
+                  <tr>
+                    <th class="py-2 px-2.5 border-b border-r border-slate-200 w-10 text-center text-slate-400">#</th>
+                    <th class="py-2 px-3 border-b border-r border-slate-200">Time (min)</th>
+                    <th class="py-2 px-3 border-b border-r border-slate-200">Discharge Q (m&sup3;/s)</th>
+                    <th class="py-2 px-2 border-b border-slate-200 w-9 text-center"></th>
+                  </tr>
+                </thead>
+                <tbody id="bcTableBody" class="divide-y divide-slate-200 text-sm font-mono tabular-nums bg-white">
+                  <!-- Rows populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+            <p id="err-bcTable" class="text-xs text-red-600 mt-2 hidden"></p>
+
+            <!-- Primary Solve Button -->
+            <button id="btnSolve" type="button"
+              class="mt-4 w-full py-3 px-4 rounded-xl bg-ocean-700 hover:bg-ocean-800 active:scale-[0.99] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Solve &amp; Plot
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT MAIN WORKSPACE: Alerts, KPIs, Chart, Results Table -->
+      <section class="lg:col-span-8 space-y-5 min-w-0">
+
+        <!-- Alerts / Warnings Container -->
+        <div id="alertsContainer" class="space-y-2.5 hidden"></div>
+
+        <!-- Summary Metrics Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Parameter &alpha;</div>
+            <div id="kpiAlpha" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">&beta; = 0.60</div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sections (J)</div>
+            <div id="kpiSections" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiReach" class="text-[11px] text-slate-400 mt-0.5">0 to -- m</div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Time Steps</div>
+            <div id="kpiSteps" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiDtSec" class="text-[11px] text-slate-400 mt-0.5">&Delta;t = -- s</div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Max Courant (Cr)</div>
+            <div id="kpiMaxCr" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiStabilityBadge" class="mt-1"></div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Outlet Peak Q</div>
+            <div id="kpiPeakQ" class="text-lg font-bold font-mono tabular-nums text-ocean-700 mt-1">--</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">m&sup3;/s at outlet</div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Time to Peak</div>
+            <div id="kpiPeakT" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiPeakUnit" class="text-[11px] text-slate-400 mt-0.5">at outlet section</div>
+          </div>
+        </div>
+
+        <!-- Interactive Hydrograph Chart Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Discharge Hydrographs (Q vs. t)</h2>
+              <p class="text-[11px] text-slate-500 mt-0.5">Click any legend item to toggle section curves &bull; Hover to inspect all sections</p>
+            </div>
+            <button id="btnDownloadPNG" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download Chart (PNG)
+            </button>
+          </div>
+          <div class="p-4 sm:p-5">
+            <div class="relative w-full h-[340px] sm:h-[400px]">
+              <canvas id="hydrographChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Complete Scrollable Results Table Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Computed Discharge Table (m&sup3;/s)</h2>
+              <p id="tableMeta" class="text-[11px] text-slate-500 mt-0.5">All section points from x<sub>0</sub> to x<sub>J-1</sub></p>
+            </div>
+
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <!-- Decimal Precision Selector -->
+              <div class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1">
+                <span class="text-xs text-slate-500 font-medium">Decimals:</span>
+                <select id="precisionSelect" class="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                </select>
+              </div>
+
+              <!-- Export CSV Button -->
+              <button id="btnExportCSV" type="button"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Export CSV
+              </button>
+            </div>
+          </div>
+
+          <div class="max-h-[460px] overflow-auto custom-scroll">
+            <table id="resultsTable" class="w-full text-right border-collapse font-mono tabular-nums text-xs sm:text-[13px]">
+              <thead id="resultsThead"></thead>
+              <tbody id="resultsTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- BOTTOM FULL-WIDTH SECTION: Animated Longitudinal Water-Level Profile -->
+    <section class="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Card Header -->
+      <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">
+            Animated Longitudinal Water-Level Profile (Wave Propagation Along Channel)
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">
+            Water level z<sub>water</sub>(x, t) = z<sub>bed</sub>(x) + y(x, t), where z<sub>bed</sub>(x) = S<sub>0</sub>(L &minus; x) and flow depth y = &alpha;Q<sup>&beta;</sup> / B
+          </p>
+        </div>
+
+        <!-- Visual Depth Exaggeration Toggle (to make ~1-2 m flood waves clearly visible over a 72 m elevation drop) -->
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <div class="flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5">
+            <span class="text-xs text-slate-500 font-medium">Visual Depth Scale:</span>
+            <select id="depthExagSelect" class="text-xs font-semibold text-ocean-800 bg-transparent focus:outline-none cursor-pointer">
+              <option value="1">1&times; (True Scale)</option>
+              <option value="5">5&times; Exaggerated</option>
+              <option value="10" selected>10&times; Exaggerated</option>
+              <option value="20">20&times; Exaggerated</option>
+              <option value="50">50&times; Exaggerated</option>
+              <option value="100">100&times; Exaggerated</option>
+            </select>
+          </div>
+
+          <button id="btnDownloadProfileGif" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-ocean-700 hover:bg-ocean-800 disabled:opacity-60 disabled:cursor-wait text-white shadow-sm transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span id="btnProfileGifLabel">Download Profile GIF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Animation Transport & Speed Control Bar -->
+      <div class="px-5 py-3 bg-slate-50/90 border-b border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <!-- Left: Play/Pause, Reset & Timeline Scrubber -->
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 flex-1 min-w-0">
+          <div class="inline-flex items-center gap-2 shrink-0">
+            <button id="btnAnimPlayPause" type="button"
+              class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-ocean-700 hover:bg-ocean-800 text-white shadow-sm transition min-w-[92px]">
+              <svg id="iconPause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z" />
+              </svg>
+              <svg id="iconPlay" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <span id="btnAnimLabel">Pause</span>
+            </button>
+
+            <button id="btnAnimReset" type="button"
+              class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9" />
+              </svg>
+              Reset
+            </button>
+          </div>
+
+          <!-- Timeline Scrubber Slider -->
+          <div class="flex items-center gap-2.5 flex-1 min-w-[200px]">
+            <span class="text-xs font-semibold text-slate-600 whitespace-nowrap">Time:</span>
+            <input id="animTimeSlider" type="range" min="0" max="100" step="0.1" value="0"
+              class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-ocean-700" />
+            <span id="animTimeReadout" class="text-xs font-mono font-bold tabular-nums text-ocean-800 bg-ocean-50 border border-ocean-200 px-2.5 py-1 rounded-md whitespace-nowrap min-w-[105px] text-center">
+              0.00 min
+            </span>
+          </div>
+        </div>
+
+        <!-- Right: Animation Speed Slider -->
+        <div class="flex items-center gap-2.5 shrink-0 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
+          <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <label for="animSpeedSlider" class="text-xs font-semibold text-slate-600 whitespace-nowrap">Speed:</label>
+          <input id="animSpeedSlider" type="range" min="0.25" max="5.0" step="0.25" value="1.0"
+            class="w-28 sm:w-32 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-ocean-700" />
+          <span id="animSpeedReadout" class="text-xs font-mono font-bold tabular-nums text-slate-800 w-12 text-right">
+            1.00&times;
+          </span>
+        </div>
+      </div>
+
+      <!-- Live Hydraulic Profile Readouts -->
+      <div class="px-5 py-2.5 bg-white border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div class="flex items-center justify-between sm:justify-start sm:gap-2 bg-slate-50 rounded-lg px-3 py-1.5 border border-slate-200/70">
+          <span class="text-slate-500 font-medium">Upstream Depth y(0):</span>
+          <span id="hudDepthIn" class="font-mono font-bold tabular-nums text-slate-900">-- m</span>
+        </div>
+        <div class="flex items-center justify-between sm:justify-start sm:gap-2 bg-ocean-50/70 rounded-lg px-3 py-1.5 border border-ocean-200/70">
+          <span class="text-ocean-800 font-medium">Wave Crest y<sub>max</sub>(t):</span>
+          <span id="hudDepthMax" class="font-mono font-bold tabular-nums text-ocean-900">-- m</span>
+        </div>
+        <div class="flex items-center justify-between sm:justify-start sm:gap-2 bg-slate-50 rounded-lg px-3 py-1.5 border border-slate-200/70">
+          <span class="text-slate-500 font-medium">Outlet Depth y(L):</span>
+          <span id="hudDepthOut" class="font-mono font-bold tabular-nums text-slate-900">-- m</span>
+        </div>
+        <div class="flex items-center justify-between sm:justify-start sm:gap-2 bg-amber-50/60 rounded-lg px-3 py-1.5 border border-amber-200/70">
+          <span class="text-amber-900 font-medium">Bed Drop S<sub>0</sub>L:</span>
+          <span id="hudBedDrop" class="font-mono font-bold tabular-nums text-amber-950">-- m</span>
+        </div>
+      </div>
+
+      <!-- Water Level Profile Canvas -->
+      <div class="p-4 sm:p-5">
+        <div class="relative w-full h-[360px] sm:h-[430px]">
+          <canvas id="profileChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Synchronized Cross-Sectional View Grid (x_0 to x_J) -->
+      <div class="border-t border-slate-200 bg-slate-50/70 px-5 py-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <div>
+            <h3 class="text-xs sm:text-sm font-semibold text-slate-800 uppercase tracking-wider">
+              Animated Cross-Sectional View Grid (x<sub>0</sub> to x<sub>J</sub>)
+            </h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              Synchronized rectangular channel sections (Width B = <span id="csWidthReadout" class="font-mono font-semibold text-slate-700">--</span> m, Bank Height = <span id="csBankReadout" class="font-mono font-semibold text-slate-700">--</span> m) &bull; Dashed: Initial y<sub>0</sub> &bull; Dotted: Section Peak y<sub>peak</sub>
+            </p>
+          </div>
+          <div class="flex items-center gap-3 flex-wrap">
+            <div class="flex items-center gap-3 text-[11px] font-medium text-slate-600">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-0.5 border-t-2 border-dashed border-slate-500 inline-block"></span> Initial y<sub>0</sub>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-0.5 border-t-2 border-dotted border-amber-600 inline-block"></span> Section Peak y<sub>peak</sub>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-xs bg-sky-500/40 border border-ocean-600 inline-block"></span> Water Surface
+              </span>
+            </div>
+
+            <button id="btnDownloadCrossSectionsGif" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-ocean-700 hover:bg-ocean-800 disabled:opacity-60 disabled:cursor-wait text-white shadow-sm transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span id="btnCrossSectionsGifLabel">Download Cross-Sections GIF</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="crossSectionsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
+          <!-- Cross-section cards generated dynamically -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 text-center text-xs text-slate-400">
+    1D Saint-Venant Kinematic Wave Routing Solver &bull; SI Units (m, s, m&sup3;/s)
+  </footer>
+
+  <script>
+    /**
+     * 1D Kinematic Wave Solver (Saint-Venant Approximation)
+     * Supports Explicit (FTBS) and Implicit (BTBS) finite difference schemes,
+     * animated longitudinal water-surface profile, and synchronized cross-sections.
+     */
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. STATE & CONSTANTS
+      // =========================================================================
+      const DEFAULT_BC = [
+        [0, 57], [12, 57], [24, 85], [36, 113], [48, 142],
+        [60, 170], [72, 142], [84, 113], [96, 85], [108, 57], [120, 57]
+      ];
+
+      let timeUnit = 'min'; // 'min' or 'sec'
+      let chartInstance = null;
+      let profileChartInstance = null;
+      let lastSolution = null; // Stores computed grid for re-rendering precision & CSV export
+      let depthExagScale = 10; // Visual depth exaggeration factor: 1, 5, 10, 20, 50, 100
+      let crossSectionCards = []; // Cached DOM & canvas references for 60fps cross-section rendering
+
+      const animState = {
+        isPlaying: true,
+        framePos: 0, // Fractional time index in [0, Nt]
+        speed: 1.0, // Playback speed multiplier
+        lastTimestamp: null,
+        rafId: null
+      };
+
+      // =========================================================================
+      // 2. DOM REFERENCES
+      // =========================================================================
+      const schemeSelect = document.getElementById('schemeSelect');
+      const formulaBadge = document.getElementById('formulaBadge');
+      const formulaDisplay = document.getElementById('formulaDisplay');
+
+      const unitMinBtn = document.getElementById('unitMinBtn');
+      const unitSecBtn = document.getElementById('unitSecBtn');
+      const unitConversionNote = document.getElementById('unitConversionNote');
+      const timeUnitLabels = document.querySelectorAll('.time-unit-label');
+
+      const paramInputIds = [
+        'inputDx', 'inputDt', 'inputRuntime', 'inputQ0',
+        'inputB', 'inputL', 'inputS0', 'inputN'
+      ];
+
+      const bcTableBody = document.getElementById('bcTableBody');
+      const errBcTable = document.getElementById('err-bcTable');
+      const alertsContainer = document.getElementById('alertsContainer');
+      const precisionSelect = document.getElementById('precisionSelect');
+
+      const depthExagSelect = document.getElementById('depthExagSelect');
+      const btnAnimPlayPause = document.getElementById('btnAnimPlayPause');
+      const iconPause = document.getElementById('iconPause');
+      const iconPlay = document.getElementById('iconPlay');
+      const btnAnimLabel = document.getElementById('btnAnimLabel');
+      const btnAnimReset = document.getElementById('btnAnimReset');
+      const animTimeSlider = document.getElementById('animTimeSlider');
+      const animTimeReadout = document.getElementById('animTimeReadout');
+      const animSpeedSlider = document.getElementById('animSpeedSlider');
+      const animSpeedReadout = document.getElementById('animSpeedReadout');
+
+      // =========================================================================
+      // 3. FORMULA DISPLAY & TIME UNIT HANDLING
+      // =========================================================================
+      function updateFormulaHeader() {
+        const isExplicit = schemeSelect.value === 'explicit';
+        if (isExplicit) {
+          formulaBadge.textContent = 'Explicit (FTBS)';
+          formulaBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-ocean-700 text-white';
+          formulaDisplay.innerHTML = `
+            <span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span>+1</sup> =
+            <span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup> &minus;
+            <span class="math-frac">
+              <span>1</span>
+              <span><span class="math-var">&alpha;&beta;</span>((<span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup> + <span class="math-var">Q</span><sub><span class="math-var">j</span>&minus;1</sub><sup><span class="math-var">n</span></sup>)/2)<sup><span class="math-var">&beta;</span>&minus;1</sup></span>
+            </span>
+            <span class="math-frac">
+              <span><span class="math-var">&Delta;t</span></span>
+              <span><span class="math-var">&Delta;x</span></span>
+            </span>
+            (<span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup> &minus; <span class="math-var">Q</span><sub><span class="math-var">j</span>&minus;1</sub><sup><span class="math-var">n</span></sup>)
+          `;
+        } else {
+          formulaBadge.textContent = 'Implicit (BTBS)';
+          formulaBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-700 text-white';
+          formulaDisplay.innerHTML = `
+            <span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span>+1</sup> =
+            <span class="math-frac">
+              <span>(<span class="math-var">&Delta;t</span>/<span class="math-var">&Delta;x</span>)<span class="math-var">Q</span><sub><span class="math-var">j</span>&minus;1</sub><sup><span class="math-var">n</span>+1</sup> + <span class="math-var">&alpha;&beta;</span>((<span class="math-var">Q</span><sub><span class="math-var">j</span>&minus;1</sub><sup><span class="math-var">n</span>+1</sup> + <span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup>)/2)<sup><span class="math-var">&beta;</span>&minus;1</sup><span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup></span>
+              <span>(<span class="math-var">&Delta;t</span>/<span class="math-var">&Delta;x</span>) + <span class="math-var">&alpha;&beta;</span>((<span class="math-var">Q</span><sub><span class="math-var">j</span>&minus;1</sub><sup><span class="math-var">n</span>+1</sup> + <span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup>)/2)<sup><span class="math-var">&beta;</span>&minus;1</sup></span>
+            </span>
+          `;
+        }
+      }
+
+      function setTimeUnit(newUnit) {
+        if (newUnit === timeUnit) return;
+        const dtInput = document.getElementById('inputDt');
+        const rtInput = document.getElementById('inputRuntime');
+        const dtVal = parseFloat(dtInput.value);
+        const rtVal = parseFloat(rtInput.value);
+
+        if (newUnit === 'sec' && timeUnit === 'min') {
+          if (Number.isFinite(dtVal) && dtVal > 0) dtInput.value = String(Number((dtVal * 60).toFixed(4)));
+          if (Number.isFinite(rtVal) && rtVal > 0) rtInput.value = String(Number((rtVal * 60).toFixed(4)));
+          unitConversionNote.innerHTML = 'Direct SI seconds in PDE: &Delta;t<sub>s</sub> = &Delta;t<sub>sec</sub> (BC table min &times; 60)';
+          unitSecBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-ocean-800 shadow-sm transition';
+          unitMinBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition';
+        } else if (newUnit === 'min' && timeUnit === 'sec') {
+          if (Number.isFinite(dtVal) && dtVal > 0) dtInput.value = String(Number((dtVal / 60).toFixed(4)));
+          if (Number.isFinite(rtVal) && rtVal > 0) rtInput.value = String(Number((rtVal / 60).toFixed(4)));
+          unitConversionNote.innerHTML = 'Converted to SI seconds in PDE: &Delta;t<sub>s</sub> = &Delta;t<sub>min</sub> &times; 60';
+          unitMinBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-ocean-800 shadow-sm transition';
+          unitSecBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition';
+        }
+
+        timeUnit = newUnit;
+        timeUnitLabels.forEach(el => {
+          el.textContent = `(${timeUnit})`;
+        });
+      }
+
+      // =========================================================================
+      // 4. EXCEL-LIKE AUTO-EXPANDING BOUNDARY CONDITION TABLE
+      // =========================================================================
+      function createBcRow(tVal = '', qVal = '') {
+        const tr = document.createElement('tr');
+        tr.className = 'group hover:bg-slate-50/80 transition-colors';
+        tr.innerHTML = `
+          <td class="bc-row-idx py-1 px-2 border-r border-slate-200 text-center text-xs text-slate-400 select-none"></td>
+          <td class="p-0 border-r border-slate-200">
+            <input type="text" inputmode="decimal" placeholder="t (min)" value="${tVal}"
+              class="bc-input bc-time w-full px-3 py-1.5 text-sm bg-transparent focus:bg-ocean-50/40 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ocean-500" />
+          </td>
+          <td class="p-0 border-r border-slate-200">
+            <input type="text" inputmode="decimal" placeholder="Q (m³/s)" value="${qVal}"
+              class="bc-input bc-flow w-full px-3 py-1.5 text-sm bg-transparent focus:bg-ocean-50/40 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ocean-500" />
+          </td>
+          <td class="p-0 text-center">
+            <button type="button" title="Delete row"
+              class="bc-del-btn w-full h-full py-1.5 text-slate-400 hover:text-red-600 opacity-60 group-hover:opacity-100 transition text-xs font-bold">
+              &times;
+            </button>
+          </td>
+        `;
+        return tr;
+      }
+
+      function refreshBcRowNumbers() {
+        const rows = bcTableBody.querySelectorAll('tr');
+        rows.forEach((row, idx) => {
+          const idxCell = row.querySelector('.bc-row-idx');
+          if (idxCell) idxCell.textContent = String(idx + 1);
+        });
+      }
+
+      function ensureTrailingBlankRow() {
+        const rows = bcTableBody.querySelectorAll('tr');
+        if (rows.length === 0) {
+          bcTableBody.appendChild(createBcRow('', ''));
+          refreshBcRowNumbers();
+          return;
+        }
+        const lastRow = rows[rows.length - 1];
+        const tVal = lastRow.querySelector('.bc-time').value.trim();
+        const qVal = lastRow.querySelector('.bc-flow').value.trim();
+        if (tVal !== '' || qVal !== '') {
+          bcTableBody.appendChild(createBcRow('', ''));
+          refreshBcRowNumbers();
+        }
+      }
+
+      function populateBcTable(pairs) {
+        bcTableBody.innerHTML = '';
+        pairs.forEach(([t, q]) => {
+          bcTableBody.appendChild(createBcRow(t, q));
+        });
+        ensureTrailingBlankRow();
+        refreshBcRowNumbers();
+      }
+
+      // Auto-expand when typing in the last row
+      bcTableBody.addEventListener('input', (e) => {
+        if (e.target.classList.contains('bc-input')) {
+          errBcTable.classList.add('hidden');
+          ensureTrailingBlankRow();
+        }
+      });
+
+      // Row deletion
+      bcTableBody.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('.bc-del-btn');
+        if (!delBtn) return;
+        const tr = delBtn.closest('tr');
+        if (bcTableBody.querySelectorAll('tr').length > 1) {
+          tr.remove();
+        } else {
+          tr.querySelector('.bc-time').value = '';
+          tr.querySelector('.bc-flow').value = '';
+        }
+        ensureTrailingBlankRow();
+        refreshBcRowNumbers();
+      });
+
+      // Excel / Google Sheets multi-row paste support
+      bcTableBody.addEventListener('paste', (e) => {
+        const target = e.target;
+        if (!target.classList.contains('bc-input')) return;
+        const rawText = (e.clipboardData || window.clipboardData).getData('text');
+        if (!rawText) return;
+
+        const lines = rawText.trim().split(/\r?\n/).filter(l => l.trim() !== '');
+        if (lines.length <= 1 && !rawText.includes('\t')) return; // Standard single-cell paste
+
+        e.preventDefault();
+        const startRow = target.closest('tr');
+        const startColIsFlow = target.classList.contains('bc-flow');
+        let allRows = Array.from(bcTableBody.querySelectorAll('tr'));
+        let rowIdx = allRows.indexOf(startRow);
+
+        lines.forEach((line, offset) => {
+          const cells = line.includes('\t') ? line.split('\t') : line.split(',');
+          const targetIdx = rowIdx + offset;
+          while (bcTableBody.querySelectorAll('tr').length <= targetIdx) {
+            bcTableBody.appendChild(createBcRow('', ''));
+          }
+          allRows = Array.from(bcTableBody.querySelectorAll('tr'));
+          const row = allRows[targetIdx];
+          if (startColIsFlow) {
+            row.querySelector('.bc-flow').value = (cells[0] || '').trim();
+          } else {
+            row.querySelector('.bc-time').value = (cells[0] || '').trim();
+            if (cells.length > 1) {
+              row.querySelector('.bc-flow').value = (cells[1] || '').trim();
+            }
+          }
+        });
+
+        ensureTrailingBlankRow();
+        refreshBcRowNumbers();
+      });
+
+      // Keyboard navigation (Enter / ArrowUp / ArrowDown)
+      bcTableBody.addEventListener('keydown', (e) => {
+        if (!e.target.classList.contains('bc-input')) return;
+        const rows = Array.from(bcTableBody.querySelectorAll('tr'));
+        const curRow = e.target.closest('tr');
+        const rIdx = rows.indexOf(curRow);
+        const colClass = e.target.classList.contains('bc-time') ? '.bc-time' : '.bc-flow';
+
+        if (e.key === 'Enter' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          ensureTrailingBlankRow();
+          const updatedRows = Array.from(bcTableBody.querySelectorAll('tr'));
+          if (updatedRows[rIdx + 1]) {
+            updatedRows[rIdx + 1].querySelector(colClass).focus();
+          }
+        } else if (e.key === 'ArrowUp' && rIdx > 0) {
+          e.preventDefault();
+          rows[rIdx - 1].querySelector(colClass).focus();
+        }
+      });
+
+      // =========================================================================
+      // 5. INPUT VALIDATION
+      // =========================================================================
+      function setFieldError(inputId, message) {
+        const inputEl = document.getElementById(inputId);
+        const errEl = document.getElementById(`err-${inputId}`);
+        if (!inputEl || !errEl) return;
+        if (message) {
+          inputEl.classList.add('border-red-500', 'bg-red-50/40');
+          errEl.textContent = message;
+          errEl.classList.remove('hidden');
+        } else {
+          inputEl.classList.remove('border-red-500', 'bg-red-50/40');
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        }
+      }
+
+      function validateAllInputs() {
+        let isValid = true;
+        const parsed = {};
+
+        const fieldRules = [
+          { id: 'inputDx', key: 'dx', label: 'Space step Δx' },
+          { id: 'inputDt', key: 'dt', label: 'Time step Δt' },
+          { id: 'inputRuntime', key: 'runtime', label: 'Simulation runtime' },
+          { id: 'inputQ0', key: 'Q0', label: 'Initial condition Q⁰' },
+          { id: 'inputB', key: 'B', label: 'Channel width B' },
+          { id: 'inputL', key: 'L', label: 'Channel length L' },
+          { id: 'inputS0', key: 'S0', label: 'Bed slope S₀' },
+          { id: 'inputN', key: 'n', label: "Manning's roughness n" }
+        ];
+
+        fieldRules.forEach(({ id, key, label }) => {
+          const raw = document.getElementById(id).value.trim();
+          const num = Number(raw);
+          if (raw === '' || !Number.isFinite(num) || num <= 0) {
+            setFieldError(id, `${label} must be a positive number (> 0).`);
+            isValid = false;
+          } else {
+            setFieldError(id, '');
+            parsed[key] = num;
+          }
+        });
+
+        // Parse & validate Excel-like Boundary Condition table
+        const rows = Array.from(bcTableBody.querySelectorAll('tr'));
+        const bcPoints = [];
+        let bcError = '';
+
+        rows.forEach((row, idx) => {
+          const tRaw = row.querySelector('.bc-time').value.trim();
+          const qRaw = row.querySelector('.bc-flow').value.trim();
+          if (tRaw === '' && qRaw === '') return; // Ignore blank trailing row
+
+          const tNum = Number(tRaw);
+          const qNum = Number(qRaw);
+          if (tRaw === '' || qRaw === '' || !Number.isFinite(tNum) || !Number.isFinite(qNum)) {
+            bcError = `Row ${idx + 1}: Both Time and Discharge must be valid numbers.`;
+          } else if (tNum < 0) {
+            bcError = `Row ${idx + 1}: Time cannot be negative.`;
+          } else if (qNum <= 0) {
+            bcError = `Row ${idx + 1}: Discharge Q must be strictly positive (> 0) for kinematic celerity.`;
+          } else {
+            bcPoints.push({ tMin: tNum, Q: qNum });
+          }
+        });
+
+        if (!bcError && bcPoints.length < 2) {
+          bcError = 'Please enter at least 2 valid (Time, Discharge) rows for the left boundary condition.';
+        }
+
+        if (!bcError) {
+          bcPoints.sort((a, b) => a.tMin - b.tMin);
+          for (let i = 1; i < bcPoints.length; i++) {
+            if (Math.abs(bcPoints[i].tMin - bcPoints[i - 1].tMin) < 1e-12) {
+              bcError = `Duplicate time entry detected at t = ${bcPoints[i].tMin} min.`;
+              break;
+            }
+          }
+        }
+
+        if (bcError) {
+          errBcTable.textContent = bcError;
+          errBcTable.classList.remove('hidden');
+          isValid = false;
+        } else {
+          errBcTable.classList.add('hidden');
+        }
+
+        if (isValid) {
+          const estSections = Math.floor(parsed.L / parsed.dx) + 1;
+          const estSteps = Math.floor(parsed.runtime / parsed.dt);
+          if (estSections > 5000) {
+            setFieldError('inputDx', `Too many sections (${estSections}). Increase Δx so J ≤ 5,000.`);
+            isValid = false;
+          }
+          if (estSteps > 20000) {
+            setFieldError('inputDt', `Too many time steps (${estSteps}). Increase Δt so steps ≤ 20,000.`);
+            isValid = false;
+          }
+          if (parsed.dx > parsed.L) {
+            setFieldError('inputDx', 'Space step Δx cannot exceed channel length L.');
+            isValid = false;
+          }
+          if (parsed.dt > parsed.runtime) {
+            setFieldError('inputDt', 'Time step Δt cannot exceed simulation runtime.');
+            isValid = false;
+          }
+        }
+
+        return isValid ? { ...parsed, bcPoints, scheme: schemeSelect.value, timeUnit } : null;
+      }
+
+      // =========================================================================
+      // 6. LINEAR INTERPOLATION FOR LEFT BOUNDARY CONDITION (x_0)
+      // =========================================================================
+      function interpolateBC(tQueryMin, bcPoints) {
+        if (tQueryMin <= bcPoints[0].tMin) return bcPoints[0].Q;
+        const lastIdx = bcPoints.length - 1;
+        if (tQueryMin >= bcPoints[lastIdx].tMin) return bcPoints[lastIdx].Q;
+
+        // Binary search for bounding interval
+        let lo = 0;
+        let hi = lastIdx;
+        while (hi - lo > 1) {
+          const mid = (lo + hi) >> 1;
+          if (bcPoints[mid].tMin <= tQueryMin) lo = mid;
+          else hi = mid;
+        }
+
+        const p0 = bcPoints[lo];
+        const p1 = bcPoints[hi];
+        const frac = (tQueryMin - p0.tMin) / (p1.tMin - p0.tMin);
+        return p0.Q + frac * (p1.Q - p0.Q);
+      }
+
+      // =========================================================================
+      // 7. 1D KINEMATIC WAVE NUMERICAL SOLVER (FTBS & BTBS)
+      // =========================================================================
+      function solveKinematicWave(params) {
+        const { dx, dt, runtime, Q0, B, L, S0, n, bcPoints, scheme, timeUnit: unit } = params;
+
+        // Convert dt to SI seconds for PDE calculation
+        const dt_sec = unit === 'min' ? dt * 60.0 : dt;
+        const dtOverDx = dt_sec / dx;
+
+        // Kinematic wave rating parameters: A = alpha * Q^beta
+        const beta = 0.6; // 3/5
+        const alpha = Math.pow((n * Math.pow(B, 2.0 / 3.0)) / Math.sqrt(S0), 0.6);
+
+        // Number of section points: J = floor(L / dx) + 1 (from x_0 to x_{J-1})
+        const rawSections = L / dx;
+        const J = Math.floor(rawSections + 1e-9) + 1;
+        const rawSteps = runtime / dt;
+        const Nt = Math.floor(rawSteps + 1e-9);
+
+        const warnings = [];
+        const infos = [];
+
+        if (Math.abs(rawSections - Math.round(rawSections)) > 1e-6) {
+          warnings.push(`L / Δx = ${rawSections.toFixed(3)} is not an integer; modeled reach covers ${(J - 1) * dx} m across J = ${J} sections.`);
+        }
+        if (Math.abs(rawSteps - Math.round(rawSteps)) > 1e-6) {
+          warnings.push(`Runtime / Δt = ${rawSteps.toFixed(3)} is not an integer; simulated up to t = ${(Nt * dt).toFixed(2)} ${unit} (${Nt} steps).`);
+        }
+
+        const runtimeMin = unit === 'min' ? runtime : runtime / 60.0;
+        const maxBcMin = bcPoints[bcPoints.length - 1].tMin;
+        if (runtimeMin > maxBcMin + 1e-9) {
+          infos.push(`Simulation runtime (${runtimeMin.toFixed(1)} min) exceeds last BC time (${maxBcMin} min); Q(x₀) is held constant at ${bcPoints[bcPoints.length - 1].Q} m³/s beyond ${maxBcMin} min.`);
+        }
+        if (Math.abs(bcPoints[0].tMin) < 1e-9 && Math.abs(bcPoints[0].Q - Q0) > 1e-6) {
+          infos.push(`At t = 0, row 0 uses Initial Condition Q⁰ = ${Q0} m³/s across all sections; x₀ follows the interpolated BC table for t > 0.`);
+        }
+
+        // Spatial coordinates & time grid
+        const xCoords = Array.from({ length: J }, (_, j) => Number((j * dx).toFixed(6)));
+        const times = Array.from({ length: Nt + 1 }, (_, k) => Number((k * dt).toFixed(6)));
+
+        // Allocate discharge matrix Q[k][j]
+        const Q = Array.from({ length: Nt + 1 }, () => new Float64Array(J));
+
+        // Row k = 0: Initial Condition Q^0 across all sections
+        for (let j = 0; j < J; j++) {
+          Q[0][j] = Q0;
+        }
+
+        // Column j = 0 (x_0): Interpolated Left Boundary Condition for k = 1..Nt
+        for (let k = 1; k <= Nt; k++) {
+          const tMin = unit === 'min' ? times[k] : times[k] / 60.0;
+          Q[k][0] = interpolateBC(tMin, bcPoints);
+        }
+
+        // Track maximum Courant number Cr = c_k * (dt / dx)
+        let maxCr = 0;
+        let hasInvalidQ = false;
+
+        for (let k = 0; k < Nt; k++) {
+          const Q_curr = Q[k];
+          const Q_next = Q[k + 1];
+
+          for (let j = 1; j < J; j++) {
+            if (scheme === 'explicit') {
+              // Explicit (FTBS) Scheme
+              const qAvg = 0.5 * (Q_curr[j] + Q_curr[j - 1]);
+              if (!Number.isFinite(qAvg) || qAvg <= 0) {
+                Q_next[j] = NaN;
+                hasInvalidQ = true;
+                continue;
+              }
+              const denom = alpha * beta * Math.pow(qAvg, beta - 1.0);
+              const celerity = 1.0 / denom;
+              const cr = celerity * dtOverDx;
+              if (cr > maxCr) maxCr = cr;
+
+              const qVal = Q_curr[j] - (1.0 / denom) * dtOverDx * (Q_curr[j] - Q_curr[j - 1]);
+              Q_next[j] = qVal;
+              if (!Number.isFinite(qVal) || qVal <= 0) hasInvalidQ = true;
+            } else {
+              // Implicit (BTBS) Scheme
+              const qAvg = 0.5 * (Q_next[j - 1] + Q_curr[j]);
+              if (!Number.isFinite(qAvg) || qAvg <= 0) {
+                Q_next[j] = NaN;
+                hasInvalidQ = true;
+                continue;
+              }
+              const coeff = alpha * beta * Math.pow(qAvg, beta - 1.0);
+              const celerity = 1.0 / coeff;
+              const cr = celerity * dtOverDx;
+              if (cr > maxCr) maxCr = cr;
+
+              const qVal = (dtOverDx * Q_next[j - 1] + coeff * Q_curr[j]) / (dtOverDx + coeff);
+              Q_next[j] = qVal;
+              if (!Number.isFinite(qVal) || qVal <= 0) hasInvalidQ = true;
+            }
+          }
+        }
+
+        // Compute bed elevation z_bed(x_j) = S_0 * (L - x_j) and flow depth y(x_j, t_k) = (alpha * Q^beta) / B
+        const bedElevations = xCoords.map(x => Math.max(0, S0 * (L - x)));
+        const depths = Array.from({ length: Nt + 1 }, () => new Float64Array(J));
+        const sectionPeakDepths = new Float64Array(J);
+        const sectionPeakTimes = new Float64Array(J);
+        let globalMaxDepth = 0;
+
+        for (let k = 0; k <= Nt; k++) {
+          for (let j = 0; j < J; j++) {
+            const qVal = Q[k][j];
+            const dVal = Number.isFinite(qVal) && qVal > 0 ? (alpha * Math.pow(qVal, beta)) / B : 0;
+            depths[k][j] = dVal;
+            if (dVal > sectionPeakDepths[j]) {
+              sectionPeakDepths[j] = dVal;
+              sectionPeakTimes[j] = times[k];
+            }
+            if (dVal > globalMaxDepth) {
+              globalMaxDepth = dVal;
+            }
+          }
+        }
+
+        // Compute outlet peak discharge & time to peak
+        let peakQ = -Infinity;
+        let peakTime = 0;
+        const outletIdx = J - 1;
+        for (let k = 0; k <= Nt; k++) {
+          const val = Q[k][outletIdx];
+          if (Number.isFinite(val) && val > peakQ) {
+            peakQ = val;
+            peakTime = times[k];
+          }
+        }
+
+        return {
+          params, alpha, beta, dt_sec, J, Nt, xCoords, times, Q,
+          bedElevations, depths, sectionPeakDepths, sectionPeakTimes, globalMaxDepth,
+          maxCr, hasInvalidQ, peakQ, peakTime, warnings, infos
+        };
+      }
+
+      // =========================================================================
+      // 8. RENDER ALERTS, KPIs, HYDROGRAPH CHART & RESULTS TABLE
+      // =========================================================================
+      function renderAlerts(sol) {
+        const items = [];
+
+        if (sol.params.scheme === 'explicit' && sol.maxCr > 1.0) {
+          items.push({
+            type: 'error',
+            title: `CFL Stability Condition Violated (Max Cr = ${sol.maxCr.toFixed(3)} > 1.0)`,
+            msg: 'Explicit FTBS requires Cr ≤ 1.0. Reduce Δt, increase Δx, or switch to the Implicit (BTBS) scheme.'
+          });
+        }
+
+        if (sol.hasInvalidQ) {
+          items.push({
+            type: 'error',
+            title: 'Numerical Instability Detected',
+            msg: 'Non-positive or non-finite discharge values occurred during time marching. Adjust grid step sizes or use Implicit (BTBS).'
+          });
+        }
+
+        sol.warnings.forEach(w => {
+          items.push({ type: 'warning', title: 'Grid Discretization Notice', msg: w });
+        });
+
+        sol.infos.forEach(info => {
+          items.push({ type: 'info', title: 'Boundary Condition Note', msg: info });
+        });
+
+        if (items.length === 0) {
+          alertsContainer.innerHTML = '';
+          alertsContainer.classList.add('hidden');
+          return;
+        }
+
+        alertsContainer.classList.remove('hidden');
+        alertsContainer.innerHTML = items.map(item => {
+          const styles = item.type === 'error'
+            ? 'bg-red-50 border-red-300 text-red-900'
+            : item.type === 'warning'
+              ? 'bg-amber-50 border-amber-300 text-amber-900'
+              : 'bg-sky-50 border-sky-300 text-sky-900';
+          return `
+            <div class="rounded-xl border px-4 py-3 text-xs ${styles}">
+              <div class="font-bold">${item.title}</div>
+              <div class="mt-0.5 opacity-90">${item.msg}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderKPIs(sol) {
+        document.getElementById('kpiAlpha').textContent = sol.alpha.toFixed(4);
+        document.getElementById('kpiSections').textContent = String(sol.J);
+        document.getElementById('kpiReach').textContent = `0 to ${sol.xCoords[sol.J - 1].toLocaleString()} m`;
+        document.getElementById('kpiSteps').textContent = String(sol.Nt);
+        document.getElementById('kpiDtSec').textContent = `Δt = ${sol.dt_sec} s`;
+        document.getElementById('kpiMaxCr').textContent = sol.maxCr.toFixed(3);
+
+        const badgeEl = document.getElementById('kpiStabilityBadge');
+        if (sol.params.scheme === 'implicit') {
+          badgeEl.innerHTML = '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">Unconditional</span>';
+        } else if (sol.maxCr <= 1.0 && !sol.hasInvalidQ) {
+          badgeEl.innerHTML = '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">CFL Stable (≤ 1)</span>';
+        } else {
+          badgeEl.innerHTML = '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 text-red-800">Unstable (&gt; 1)</span>';
+        }
+
+        document.getElementById('kpiPeakQ').textContent = Number.isFinite(sol.peakQ) ? sol.peakQ.toFixed(2) : '--';
+        document.getElementById('kpiPeakT').textContent = Number.isFinite(sol.peakTime) ? sol.peakTime.toFixed(1) : '--';
+        document.getElementById('kpiPeakUnit').textContent = `${sol.params.timeUnit} at outlet`;
+      }
+
+      function renderChart(sol) {
+        const ctx = document.getElementById('hydrographChart').getContext('2d');
+        if (chartInstance) {
+          chartInstance.destroy();
+        }
+
+        const labels = sol.times.map(t => Number(t.toFixed(4)));
+        const datasets = [];
+
+        for (let j = 0; j < sol.J; j++) {
+          const frac = sol.J > 1 ? j / (sol.J - 1) : 0;
+          const hue = Math.round(205 - frac * 175); // Ocean blue at inlet -> warm amber/orange at outlet
+          const color = `hsl(${hue}, 78%, 42%)`;
+          const isEndpoint = j === 0 || j === sol.J - 1;
+
+          datasets.push({
+            label: `x${j} (${sol.xCoords[j]} m)`,
+            data: Array.from({ length: sol.Nt + 1 }, (_, k) => (Number.isFinite(sol.Q[k][j]) ? sol.Q[k][j] : null)),
+            borderColor: color,
+            backgroundColor: color,
+            borderWidth: isEndpoint ? 2.6 : 1.7,
+            borderDash: j === 0 ? [5, 3] : [],
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            tension: 0.2
+          });
+        }
+
+        chartInstance = new Chart(ctx, {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                position: 'top',
+                labels: {
+                  usePointStyle: true,
+                  boxWidth: 8,
+                  font: { family: "'Inter', sans-serif", size: 11 }
+                }
+              },
+              tooltip: {
+                callbacks: {
+                  title: (items) => `Time: ${items[0].label} ${sol.params.timeUnit}`,
+                  label: (item) => `${item.dataset.label}: ${Number(item.raw).toFixed(3)} m³/s`
+                }
+              }
+            },
+            scales: {
+              x: {
+                title: {
+                  display: true,
+                  text: `Time (${sol.params.timeUnit})`,
+                  font: { family: "'Inter', sans-serif", size: 12, weight: '600' }
+                },
+                grid: { color: '#f1f5f9' }
+              },
+              y: {
+                title: {
+                  display: true,
+                  text: 'Discharge, Q (m³/s)',
+                  font: { family: "'Inter', sans-serif", size: 12, weight: '600' }
+                },
+                grid: { color: '#f1f5f9' }
+              }
+            }
+          }
+        });
+      }
+
+      function renderResultsTable(sol) {
+        const dec = Number(precisionSelect.value) || 2;
+        const thead = document.getElementById('resultsThead');
+        const tbody = document.getElementById('resultsTbody');
+        const tableMeta = document.getElementById('tableMeta');
+
+        tableMeta.textContent = `${sol.Nt + 1} time steps × ${sol.J} sections (x₀ = 0 m to x${sol.J - 1} = ${sol.xCoords[sol.J - 1].toLocaleString()} m)`;
+
+        // Build Header
+        let headHtml = '<tr class="bg-slate-100 text-slate-700 text-xs font-semibold">';
+        headHtml += `<th class="sticky-corner bg-slate-100 py-2.5 px-3.5 border-b border-r border-slate-200 text-left whitespace-nowrap">Time (${sol.params.timeUnit})</th>`;
+        for (let j = 0; j < sol.J; j++) {
+          headHtml += `<th class="sticky-header bg-slate-100 py-2.5 px-3 border-b border-r border-slate-200 whitespace-nowrap">
+            <div>x<sub>${j}</sub></div>
+            <div class="text-[10px] font-normal text-slate-500">${sol.xCoords[j]} m</div>
+          </th>`;
+        }
+        headHtml += '</tr>';
+        thead.innerHTML = headHtml;
+
+        // Build Body
+        const rowsHtml = [];
+        for (let k = 0; k <= sol.Nt; k++) {
+          const tText = sol.times[k].toFixed(sol.params.dt % 1 === 0 ? 0 : 2);
+          let row = `<tr class="hover:bg-ocean-50/40 transition-colors">`;
+          row += `<td class="sticky-col bg-slate-50 py-1.5 px-3.5 border-r border-slate-200 text-left font-semibold text-slate-700 whitespace-nowrap">${tText}</td>`;
+          for (let j = 0; j < sol.J; j++) {
+            const val = sol.Q[k][j];
+            const cellText = Number.isFinite(val) ? val.toFixed(dec) : 'NaN';
+            const highlight = j === 0 ? 'text-ocean-800 bg-ocean-50/20' : 'text-slate-700';
+            row += `<td class="py-1.5 px-3 border-r border-slate-100 whitespace-nowrap ${highlight}">${cellText}</td>`;
+          }
+          row += '</tr>';
+          rowsHtml.push(row);
+        }
+        tbody.innerHTML = rowsHtml.join('');
+      }
+
+      // =========================================================================
+      // 8B. ANIMATED LONGITUDINAL WATER-LEVEL PROFILE & CROSS-SECTIONS
+      // =========================================================================
+      function getInterpolatedProfileAtFrame(sol, framePos) {
+        const k0 = sol.Nt > 0 ? Math.max(0, Math.min(sol.Nt, Math.floor(framePos))) : 0;
+        const k1 = sol.Nt > 0 ? Math.max(0, Math.min(sol.Nt, k0 + 1)) : 0;
+        const frac = sol.Nt > 0 ? Math.max(0, Math.min(1, framePos - k0)) : 0;
+
+        const currentTime = sol.times[k0] + frac * (sol.times[k1] - sol.times[k0]);
+        const trueDepth = new Float64Array(sol.J);
+        const interpQ = new Float64Array(sol.J);
+        const waterSurfacePlotted = new Array(sol.J);
+        let maxDepthNow = 0;
+
+        for (let j = 0; j < sol.J; j++) {
+          const dVal = sol.depths[k0][j] + frac * (sol.depths[k1][j] - sol.depths[k0][j]);
+          const qVal = sol.Q[k0][j] + frac * (sol.Q[k1][j] - sol.Q[k0][j]);
+          trueDepth[j] = dVal;
+          interpQ[j] = qVal;
+          if (dVal > maxDepthNow) maxDepthNow = dVal;
+
+          waterSurfacePlotted[j] = {
+            x: sol.xCoords[j],
+            y: sol.bedElevations[j] + dVal * depthExagScale
+          };
+        }
+
+        return { currentTime, trueDepth, interpQ, waterSurfacePlotted, maxDepthNow };
+      }
+
+      function initOrUpdateProfileChart(sol) {
+        depthExagScale = Number(depthExagSelect.value) || 1;
+        const ctx = document.getElementById('profileChart').getContext('2d');
+        if (profileChartInstance) {
+          profileChartInstance.destroy();
+        }
+
+        const bedDrop = sol.bedElevations[0] - sol.bedElevations[sol.J - 1];
+        document.getElementById('hudBedDrop').textContent = `${bedDrop.toFixed(2)} m`;
+
+        const bedPoints = sol.xCoords.map((x, j) => ({ x, y: sol.bedElevations[j] }));
+        const initWaterPoints = sol.xCoords.map((x, j) => ({
+          x,
+          y: sol.bedElevations[j] + sol.depths[0][j] * depthExagScale
+        }));
+
+        const maxPlottedY = Math.max(
+          ...sol.bedElevations.map((z, j) => z + sol.sectionPeakDepths[j] * depthExagScale)
+        );
+
+        const initialState = getInterpolatedProfileAtFrame(sol, animState.framePos);
+
+        profileChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            datasets: [
+              {
+                label: `Water Level z_water (${depthExagScale}× depth scale)`,
+                data: initialState.waterSurfacePlotted,
+                borderColor: '#0284c7',
+                backgroundColor: 'rgba(14, 165, 233, 0.28)',
+                borderWidth: 2.8,
+                pointRadius: 3.5,
+                pointBackgroundColor: '#0369a1',
+                fill: 2, // Fill down to Channel Bed dataset
+                tension: 0.25
+              },
+              {
+                label: 'Initial Water Surface (t = 0)',
+                data: initWaterPoints,
+                borderColor: '#64748b',
+                borderWidth: 1.5,
+                borderDash: [6, 4],
+                pointRadius: 0,
+                fill: false,
+                tension: 0
+              },
+              {
+                label: 'Channel Bed Slope Line z_bed',
+                data: bedPoints,
+                borderColor: '#78350f',
+                backgroundColor: 'rgba(180, 130, 70, 0.24)',
+                borderWidth: 2.5,
+                pointRadius: 2.5,
+                pointBackgroundColor: '#78350f',
+                fill: 'origin',
+                tension: 0
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                position: 'top',
+                labels: {
+                  usePointStyle: true,
+                  font: { family: "'Inter', sans-serif", size: 11 }
+                }
+              },
+              tooltip: {
+                callbacks: {
+                  title: (items) => `Channel Distance x = ${Number(items[0].parsed.x).toLocaleString()} m`,
+                  label: (item) => {
+                    const j = item.dataIndex;
+                    const state = getInterpolatedProfileAtFrame(sol, animState.framePos);
+                    if (item.datasetIndex === 0) {
+                      const trueZ = sol.bedElevations[j] + state.trueDepth[j];
+                      return `Water Level: ${trueZ.toFixed(3)} m (Depth y = ${state.trueDepth[j].toFixed(3)} m, Q = ${state.interpQ[j].toFixed(2)} m³/s)`;
+                    }
+                    if (item.datasetIndex === 1) {
+                      const initZ = sol.bedElevations[j] + sol.depths[0][j];
+                      return `Initial Level: ${initZ.toFixed(3)} m (y₀ = ${sol.depths[0][j].toFixed(3)} m)`;
+                    }
+                    return `Bed Elevation: ${sol.bedElevations[j].toFixed(3)} m`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                type: 'linear',
+                min: 0,
+                max: sol.xCoords[sol.J - 1],
+                title: {
+                  display: true,
+                  text: 'Channel Length, x (m)',
+                  font: { family: "'Inter', sans-serif", size: 12, weight: '600' }
+                },
+                grid: { color: '#f1f5f9' }
+              },
+              y: {
+                min: 0,
+                max: Math.ceil(maxPlottedY * 1.06 * 10) / 10,
+                title: {
+                  display: true,
+                  text: depthExagScale === 1
+                    ? 'Elevation / Water Level (m)'
+                    : `Elevation (m) [Flow Depth Scaled ${depthExagScale}×]`,
+                  font: { family: "'Inter', sans-serif", size: 12, weight: '600' }
+                },
+                grid: { color: '#f1f5f9' }
+              }
+            }
+          }
+        });
+
+        buildCrossSectionsGrid(sol);
+        renderProfileFrame();
+      }
+
+      function buildCrossSectionsGrid(sol) {
+        const gridEl = document.getElementById('crossSectionsGrid');
+        const bankHeight = Math.max(sol.globalMaxDepth * 1.25, 0.1);
+        document.getElementById('csWidthReadout').textContent = sol.params.B.toString();
+        document.getElementById('csBankReadout').textContent = bankHeight.toFixed(2);
+
+        gridEl.innerHTML = '';
+        crossSectionCards = [];
+
+        for (let j = 0; j < sol.J; j++) {
+          const roleTag = j === 0
+            ? '<span class="px-1.5 py-0.5 rounded bg-ocean-100 text-ocean-800 font-semibold text-[10px]">Inlet BC</span>'
+            : j === sol.J - 1
+              ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold text-[10px]">Outlet</span>'
+              : `<span class="text-[10px] text-slate-400 font-mono">z<sub>bed</sub>=${sol.bedElevations[j].toFixed(1)}m</span>`;
+
+          const card = document.createElement('div');
+          card.className = 'bg-white rounded-xl border border-slate-200 p-3 shadow-xs flex flex-col justify-between';
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-1 mb-1.5">
+              <div class="text-xs font-bold text-slate-800 font-mono">
+                x<sub>${j}</sub> <span class="font-normal text-slate-500">(${sol.xCoords[j]} m)</span>
+              </div>
+              ${roleTag}
+            </div>
+            <div class="relative w-full h-28 bg-slate-50/60 rounded-lg border border-slate-100 overflow-hidden">
+              <canvas class="w-full h-full block"></canvas>
+            </div>
+            <div class="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] font-mono tabular-nums border-t border-slate-100 pt-1.5">
+              <div class="flex justify-between">
+                <span class="text-slate-500 font-sans">Depth y:</span>
+                <span class="cs-depth font-bold text-ocean-800">-- m</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500 font-sans">Peak y<sub>peak</sub>:</span>
+                <span class="font-semibold text-amber-700">${sol.sectionPeakDepths[j].toFixed(3)} m</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500 font-sans">Rise &Delta;y:</span>
+                <span class="cs-rise font-semibold text-slate-700">+0.000 m</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500 font-sans">Flow Q:</span>
+                <span class="cs-flow font-semibold text-slate-700">-- m&sup3;/s</span>
+              </div>
+            </div>
+          `;
+          gridEl.appendChild(card);
+
+          crossSectionCards.push({
+            j,
+            bankHeight,
+            canvas: card.querySelector('canvas'),
+            depthEl: card.querySelector('.cs-depth'),
+            riseEl: card.querySelector('.cs-rise'),
+            flowEl: card.querySelector('.cs-flow')
+          });
+        }
+      }
+
+      function drawSingleCrossSection(cardObj, sol, yNow, qNow) {
+        const { j, bankHeight, canvas, depthEl, riseEl, flowEl } = cardObj;
+        const yInit = sol.depths[0][j];
+        const rise = yNow - yInit;
+
+        depthEl.textContent = `${yNow.toFixed(3)} m`;
+        riseEl.textContent = `${rise >= 0 ? '+' : ''}${rise.toFixed(3)} m`;
+        riseEl.className = rise > 0.002
+          ? 'cs-rise font-semibold text-emerald-700'
+          : 'cs-rise font-semibold text-slate-600';
+        flowEl.textContent = `${qNow.toFixed(1)} m³/s`;
+
+        const rect = canvas.getBoundingClientRect();
+        const cssW = Math.max(120, Math.round(rect.width || 220));
+        const cssH = Math.max(80, Math.round(rect.height || 112));
+        const dpr = window.devicePixelRatio || 1;
+
+        if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+          canvas.width = Math.round(cssW * dpr);
+          canvas.height = Math.round(cssH * dpr);
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        renderCrossSectionGraphic(ctx, cssW, cssH, sol, j, bankHeight, yNow);
+      }
+
+      /**
+       * Renders a single rectangular cross-section graphic onto any 2D canvas context
+       * (shared between live DOM cards and offscreen GIF frame export).
+       */
+      function renderCrossSectionGraphic(ctx, cssW, cssH, sol, j, bankHeight, yNow, bgColor = null) {
+        const yInit = sol.depths[0][j];
+        const yPeak = sol.sectionPeakDepths[j];
+
+        if (bgColor) {
+          ctx.fillStyle = bgColor;
+          ctx.fillRect(0, 0, cssW, cssH);
+        } else {
+          ctx.clearRect(0, 0, cssW, cssH);
+        }
+
+        const padLeft = 14;
+        const padRight = 14;
+        const padTop = 14;
+        const padBottom = 18;
+
+        const innerW = cssW - padLeft - padRight;
+        const innerH = cssH - padTop - padBottom;
+        const bankWallW = Math.max(12, Math.round(innerW * 0.1));
+        const bedLeft = padLeft + bankWallW;
+        const bedRight = cssW - padRight - bankWallW;
+        const bedW = Math.max(20, bedRight - bedLeft);
+        const bedY = cssH - padBottom;
+        const topY = padTop;
+
+        const yToPx = (depthVal) => {
+          const clamped = Math.max(0, Math.min(bankHeight, depthVal));
+          return bedY - (clamped / bankHeight) * innerH;
+        };
+
+        // 1. Draw left & right earth embankments and bed base
+        ctx.fillStyle = '#e7dec8';
+        ctx.fillRect(padLeft, topY, bankWallW, innerH);
+        ctx.fillRect(bedRight, topY, bankWallW, innerH);
+        ctx.fillRect(padLeft, bedY, innerW, padBottom - 4);
+
+        // Diagonal earth hatching on embankments and bed
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padLeft, topY, bankWallW, innerH);
+        ctx.rect(bedRight, topY, bankWallW, innerH);
+        ctx.rect(padLeft, bedY, innerW, padBottom - 4);
+        ctx.clip();
+        ctx.strokeStyle = '#cbb894';
+        ctx.lineWidth = 1;
+        for (let x = padLeft - innerH; x < cssW + innerH; x += 7) {
+          ctx.beginPath();
+          ctx.moveTo(x, topY);
+          ctx.lineTo(x + innerH + padBottom, bedY + padBottom);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 2. Water fill (animated rising/falling free surface)
+        const waterY = yToPx(yNow);
+        const waterH = Math.max(0, bedY - waterY);
+        if (waterH > 0.5) {
+          const waterGrad = ctx.createLinearGradient(0, waterY, 0, bedY);
+          waterGrad.addColorStop(0, 'rgba(14, 165, 233, 0.34)');
+          waterGrad.addColorStop(1, 'rgba(3, 105, 161, 0.52)');
+          ctx.fillStyle = waterGrad;
+          ctx.fillRect(bedLeft, waterY, bedW, waterH);
+
+          // Crisp water surface line
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(bedLeft, waterY);
+          ctx.lineTo(bedRight, waterY);
+          ctx.stroke();
+
+          // Small free-surface inverted triangle symbol at center
+          const midX = bedLeft + bedW * 0.5;
+          ctx.fillStyle = '#0369a1';
+          ctx.beginPath();
+          ctx.moveTo(midX, waterY);
+          ctx.lineTo(midX - 4, waterY - 5);
+          ctx.lineTo(midX + 4, waterY - 5);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 3. Dashed initial depth reference line (y0)
+        const initY = yToPx(yInit);
+        ctx.save();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(bedLeft, initY);
+        ctx.lineTo(bedRight, initY);
+        ctx.stroke();
+        ctx.restore();
+
+        // 4. Dotted section-specific peak stage line (ypeak) + direct label
+        const peakY = yToPx(yPeak);
+        ctx.save();
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([2, 2.5]);
+        ctx.beginPath();
+        ctx.moveTo(bedLeft, peakY);
+        ctx.lineTo(bedRight, peakY);
+        ctx.stroke();
+        ctx.restore();
+
+        // Direct on-canvas ypeak readout stamped cleanly above/beside the dotted line
+        ctx.font = '600 9px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#b45309';
+        ctx.textAlign = 'right';
+        const peakLabelY = Math.max(topY + 9, peakY - 3);
+        ctx.fillText(`ypeak=${yPeak.toFixed(3)}m`, bedRight - 3, peakLabelY);
+
+        // 5. Crisp rectangular channel boundary walls & bed outline
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, topY);
+        ctx.lineTo(bedLeft, topY);
+        ctx.lineTo(bedLeft, bedY);
+        ctx.lineTo(bedRight, bedY);
+        ctx.lineTo(bedRight, topY);
+        ctx.lineTo(cssW - padRight, topY);
+        ctx.stroke();
+
+        // 6. Channel width annotation inside bed footer
+        ctx.font = '600 9px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#78350f';
+        ctx.textAlign = 'center';
+        ctx.fillText(`B = ${sol.params.B} m`, bedLeft + bedW * 0.5, bedY + 10);
+      }
+
+      function renderProfileFrame() {
+        if (!lastSolution || !profileChartInstance) return;
+        const sol = lastSolution;
+        const state = getInterpolatedProfileAtFrame(sol, animState.framePos);
+
+        // Update scrubber and time readout
+        animTimeSlider.max = String(Math.max(1, sol.Nt));
+        animTimeSlider.value = String(animState.framePos);
+        animTimeReadout.textContent = `${state.currentTime.toFixed(2)} ${sol.params.timeUnit}`;
+
+        // Update live telemetry HUD
+        document.getElementById('hudDepthIn').textContent = `${state.trueDepth[0].toFixed(3)} m`;
+        document.getElementById('hudDepthMax').textContent = `${state.maxDepthNow.toFixed(3)} m`;
+        document.getElementById('hudDepthOut').textContent = `${state.trueDepth[sol.J - 1].toFixed(3)} m`;
+
+        // Update longitudinal profile water-surface curve
+        profileChartInstance.data.datasets[0].data = state.waterSurfacePlotted;
+        profileChartInstance.update('none');
+
+        // Synchronize all cross-section cards (x_0 to x_J)
+        for (let i = 0; i < crossSectionCards.length; i++) {
+          const cardObj = crossSectionCards[i];
+          drawSingleCrossSection(cardObj, sol, state.trueDepth[cardObj.j], state.interpQ[cardObj.j]);
+        }
+      }
+
+      function updatePlayPauseUI() {
+        if (animState.isPlaying) {
+          iconPause.classList.remove('hidden');
+          iconPlay.classList.add('hidden');
+          btnAnimLabel.textContent = 'Pause';
+        } else {
+          iconPause.classList.add('hidden');
+          iconPlay.classList.remove('hidden');
+          btnAnimLabel.textContent = 'Play';
+        }
+      }
+
+      function startAnimationLoop() {
+        if (animState.rafId !== null) {
+          cancelAnimationFrame(animState.rafId);
+        }
+
+        function tick(timestamp) {
+          if (animState.isPlaying && lastSolution && lastSolution.Nt > 0) {
+            if (animState.lastTimestamp !== null) {
+              const dtRealSec = Math.min(0.1, (timestamp - animState.lastTimestamp) / 1000);
+              // Traverse full simulation in ~8 seconds at 1.0x speed
+              const stepsPerSec = (lastSolution.Nt / 8.0) * animState.speed;
+              animState.framePos += dtRealSec * stepsPerSec;
+              if (animState.framePos > lastSolution.Nt) {
+                animState.framePos = 0;
+              }
+              renderProfileFrame();
+            }
+            animState.lastTimestamp = timestamp;
+          } else {
+            animState.lastTimestamp = timestamp;
+          }
+          animState.rafId = requestAnimationFrame(tick);
+        }
+
+        animState.rafId = requestAnimationFrame(tick);
+      }
+
+      // =========================================================================
+      // 9. EXPORT UTILITIES (CSV, PNG & CLIENT-SIDE GIF89a ENCODER)
+      // =========================================================================
+      function triggerBlobDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      function exportSolutionToCSV(sol) {
+        const lines = [];
+        const header = [`Time (${sol.params.timeUnit})`];
+        for (let j = 0; j < sol.J; j++) {
+          header.push(`x_${j} (${sol.xCoords[j]} m)`);
+        }
+        lines.push(header.join(','));
+
+        for (let k = 0; k <= sol.Nt; k++) {
+          const row = [sol.times[k].toFixed(4)];
+          for (let j = 0; j < sol.J; j++) {
+            const val = sol.Q[k][j];
+            row.push(Number.isFinite(val) ? val.toFixed(6) : 'NaN');
+          }
+          lines.push(row.join(','));
+        }
+
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        triggerBlobDownload(blob, `kinematic_wave_${sol.params.scheme}_results.csv`);
+      }
+
+      function downloadHydrographPNG() {
+        if (!chartInstance) return;
+        const srcCanvas = chartInstance.canvas;
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = srcCanvas.width;
+        outCanvas.height = srcCanvas.height;
+        const ctx = outCanvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+        ctx.drawImage(srcCanvas, 0, 0);
+
+        outCanvas.toBlob((blob) => {
+          if (blob) {
+            const schemeName = lastSolution ? lastSolution.params.scheme : 'results';
+            triggerBlobDownload(blob, `hydrograph_${schemeName}.png`);
+          }
+        }, 'image/png');
+      }
+
+      function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w * 0.5, h * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+      }
+
+      /**
+       * Self-contained client-side GIF89a encoder using a 256-color palette
+       * (6x6x6 RGB cube + exact DOM hydraulic palette + grayscale ramp)
+       * and fast open-addressed LZW compression.
+       */
+      function encodeGif89a(framesRgba, width, height, delayCs) {
+        // 1. Build 256-color Global Color Table
+        const palette = new Uint8Array(256 * 3);
+        let idx = 0;
+
+        // 216 uniform 6x6x6 RGB cube colors
+        const levels = [0, 51, 102, 153, 204, 255];
+        for (let r = 0; r < 6; r++) {
+          for (let g = 0; g < 6; g++) {
+            for (let b = 0; b < 6; b++) {
+              palette[idx++] = levels[r];
+              palette[idx++] = levels[g];
+              palette[idx++] = levels[b];
+            }
+          }
+        }
+
+        // 24 exact DOM / hydraulic palette colors
+        const brandHex = [
+          '#0284c7', '#0369a1', '#0c4a6e', '#0ea5e9', '#a4dbf5', '#7bc4e8',
+          '#bae6fd', '#e0effe', '#78350f', '#92400e', '#b45309', '#d97706',
+          '#fef3c7', '#e7dec8', '#cbb894', '#047857', '#0f172a', '#334155',
+          '#475569', '#64748b', '#cbd5e1', '#e2e8f0', '#f1f5f9', '#f8fafc'
+        ];
+        for (const hex of brandHex) {
+          palette[idx++] = parseInt(hex.slice(1, 3), 16);
+          palette[idx++] = parseInt(hex.slice(3, 5), 16);
+          palette[idx++] = parseInt(hex.slice(5, 7), 16);
+        }
+
+        // 16 smooth grayscale shades to fill remaining entries (216 + 24 + 16 = 256)
+        for (let i = 0; i < 16; i++) {
+          const v = Math.round(((i + 1) * 255) / 17);
+          palette[idx++] = v;
+          palette[idx++] = v;
+          palette[idx++] = v;
+        }
+
+        // 2. Precompute 15-bit RGB -> palette index lookup table
+        const lut = new Uint8Array(32768);
+        for (let r5 = 0; r5 < 32; r5++) {
+          const rv = (r5 << 3) | (r5 >> 2);
+          for (let g5 = 0; g5 < 32; g5++) {
+            const gv = (g5 << 3) | (g5 >> 2);
+            for (let b5 = 0; b5 < 32; b5++) {
+              const bv = (b5 << 3) | (b5 >> 2);
+              let bestIdx = 0;
+              let bestDist = Infinity;
+              for (let c = 0; c < 256; c++) {
+                const dr = rv - palette[c * 3];
+                const dg = gv - palette[c * 3 + 1];
+                const db = bv - palette[c * 3 + 2];
+                const dist = dr * dr + dg * dg + db * db;
+                if (dist < bestDist) {
+                  bestDist = dist;
+                  bestIdx = c;
+                  if (dist === 0) break;
+                }
+              }
+              lut[(r5 << 10) | (g5 << 5) | b5] = bestIdx;
+            }
+          }
+        }
+
+        // Byte output buffer helper
+        const chunks = [];
+        let buf = new Uint8Array(65536);
+        let pos = 0;
+
+        function ensureCap(n) {
+          if (pos + n > buf.length) {
+            chunks.push(buf.subarray(0, pos));
+            buf = new Uint8Array(Math.max(65536, n));
+            pos = 0;
+          }
+        }
+        function pushByte(b) {
+          ensureCap(1);
+          buf[pos++] = b & 0xff;
+        }
+        function pushU16(v) {
+          ensureCap(2);
+          buf[pos++] = v & 0xff;
+          buf[pos++] = (v >> 8) & 0xff;
+        }
+        function pushBytes(arr) {
+          ensureCap(arr.length);
+          buf.set(arr, pos);
+          pos += arr.length;
+        }
+        function pushStr(str) {
+          ensureCap(str.length);
+          for (let i = 0; i < str.length; i++) {
+            buf[pos++] = str.charCodeAt(i);
+          }
+        }
+
+        // 3. GIF89a Header & Logical Screen Descriptor
+        pushStr('GIF89a');
+        pushU16(width);
+        pushU16(height);
+        pushByte(0xf7); // Global Color Table flag=1, color res=7, sort=0, size=7 (256 colors)
+        pushByte(0);    // Background color index
+        pushByte(0);    // Pixel aspect ratio
+        pushBytes(palette);
+
+        // 4. NETSCAPE2.0 Infinite Loop Application Extension
+        pushBytes([0x21, 0xff, 0x0b]);
+        pushStr('NETSCAPE2.0');
+        pushBytes([0x03, 0x01, 0x00, 0x00, 0x00]);
+
+        // Reusable buffers for LZW encoding
+        const pixelCount = width * height;
+        const indexed = new Uint8Array(pixelCount);
+        const hashSize = 8192;
+        const hashMask = hashSize - 1;
+        const hashKeys = new Int32Array(hashSize);
+        const hashVals = new Int16Array(hashSize);
+        const subBlock = new Uint8Array(256);
+
+        // 5. Encode each frame
+        for (let f = 0; f < framesRgba.length; f++) {
+          const rgba = framesRgba[f];
+          for (let i = 0, p = 0; i < pixelCount; i++, p += 4) {
+            const a = rgba[p + 3];
+            let r = rgba[p];
+            let g = rgba[p + 1];
+            let b = rgba[p + 2];
+            if (a < 255) {
+              const alpha = a / 255;
+              const inv = 1 - alpha;
+              r = Math.round(r * alpha + 255 * inv);
+              g = Math.round(g * alpha + 255 * inv);
+              b = Math.round(b * alpha + 255 * inv);
+            }
+            const key15 = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+            indexed[i] = lut[key15];
+          }
+
+          // Graphic Control Extension
+          pushBytes([0x21, 0xf9, 0x04, 0x04]);
+          pushU16(delayCs);
+          pushBytes([0x00, 0x00]);
+
+          // Image Descriptor
+          pushByte(0x2c);
+          pushU16(0);
+          pushU16(0);
+          pushU16(width);
+          pushU16(height);
+          pushByte(0x00);
+
+          // LZW Image Data (minimum code size = 8)
+          const minCodeSize = 8;
+          const clearCode = 256;
+          const eoiCode = 257;
+          pushByte(minCodeSize);
+
+          let codeSize = minCodeSize + 1;
+          let nextCode = eoiCode + 1;
+          hashKeys.fill(-1);
+
+          let bitBuf = 0;
+          let bitCnt = 0;
+          let subLen = 0;
+
+          function flushSubBlock() {
+            if (subLen > 0) {
+              pushByte(subLen);
+              pushBytes(subBlock.subarray(0, subLen));
+              subLen = 0;
+            }
+          }
+
+          function emitCode(code) {
+            bitBuf |= code << bitCnt;
+            bitCnt += codeSize;
+            while (bitCnt >= 8) {
+              subBlock[subLen++] = bitBuf & 0xff;
+              bitBuf >>= 8;
+              bitCnt -= 8;
+              if (subLen === 255) {
+                flushSubBlock();
+              }
+            }
+          }
+
+          emitCode(clearCode);
+          let prefix = indexed[0];
+
+          for (let i = 1; i < pixelCount; i++) {
+            const k = indexed[i];
+            const key = (prefix << 8) | k;
+            let slot = ((key * 2654435761) >>> 19) & hashMask;
+            let found = -1;
+
+            while (hashKeys[slot] !== -1) {
+              if (hashKeys[slot] === key) {
+                found = hashVals[slot];
+                break;
+              }
+              slot = (slot + 1) & hashMask;
+            }
+
+            if (found !== -1) {
+              prefix = found;
+            } else {
+              emitCode(prefix);
+              if (nextCode < 4096) {
+                hashKeys[slot] = key;
+                hashVals[slot] = nextCode;
+                nextCode++;
+                if (nextCode > (1 << codeSize) && codeSize < 12) {
+                  codeSize++;
+                }
+              } else {
+                emitCode(clearCode);
+                hashKeys.fill(-1);
+                nextCode = eoiCode + 1;
+                codeSize = minCodeSize + 1;
+              }
+              prefix = k;
+            }
+          }
+
+          emitCode(prefix);
+          emitCode(eoiCode);
+          if (bitCnt > 0) {
+            subBlock[subLen++] = bitBuf & 0xff;
+          }
+          flushSubBlock();
+          pushByte(0x00); // Block terminator
+        }
+
+        // 6. GIF Trailer
+        pushByte(0x3b);
+        chunks.push(buf.subarray(0, pos));
+        return new Blob(chunks, { type: 'image/gif' });
+      }
+
+      async function exportLongitudinalProfileGIF() {
+        if (!lastSolution || !profileChartInstance) return;
+        const sol = lastSolution;
+        const btn = document.getElementById('btnDownloadProfileGif');
+        const labelEl = document.getElementById('btnProfileGifLabel');
+        const prevPlaying = animState.isPlaying;
+        const prevFramePos = animState.framePos;
+
+        btn.disabled = true;
+        animState.isPlaying = false;
+        updatePlayPauseUI();
+        labelEl.textContent = 'Rendering 0%...';
+
+        try {
+          const outW = 960;
+          const outH = 520;
+          const headerH = 88;
+          const pad = 16;
+
+          const offCanvas = document.createElement('canvas');
+          offCanvas.width = outW;
+          offCanvas.height = outH;
+          const ctx = offCanvas.getContext('2d', { willReadFrequently: true });
+
+          const numFrames = Math.min(48, Math.max(16, sol.Nt + 1));
+          const framesRgba = [];
+          const bedDrop = sol.bedElevations[0] - sol.bedElevations[sol.J - 1];
+
+          for (let f = 0; f < numFrames; f++) {
+            const framePos = numFrames > 1 ? (f / (numFrames - 1)) * sol.Nt : 0;
+            const state = getInterpolatedProfileAtFrame(sol, framePos);
+
+            // Update chart to exact frame
+            profileChartInstance.data.datasets[0].data = state.waterSurfacePlotted;
+            profileChartInstance.update('none');
+
+            // Clear white background
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, outW, outH);
+
+            // Header bar
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, outW, headerH);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, headerH);
+            ctx.lineTo(outW, headerH);
+            ctx.stroke();
+
+            ctx.font = '700 15px "Inter", sans-serif';
+            ctx.fillStyle = '#0f172a';
+            ctx.textAlign = 'left';
+            ctx.fillText('Animated Longitudinal Water-Level Profile (1D Kinematic Wave)', pad, 26);
+
+            ctx.font = '600 12px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#0369a1';
+            ctx.textAlign = 'right';
+            ctx.fillText(
+              `Scheme: ${sol.params.scheme.toUpperCase()} | Depth Scale: ${depthExagScale}×`,
+              outW - pad,
+              26
+            );
+
+            // Live telemetry strip inside GIF header
+            const hudItems = [
+              { label: 'Time', val: `${state.currentTime.toFixed(2)} ${sol.params.timeUnit}`, bg: '#e0effe', color: '#0c4a6e' },
+              { label: 'y(0)', val: `${state.trueDepth[0].toFixed(3)} m`, bg: '#f1f5f9', color: '#0f172a' },
+              { label: 'Crest ymax', val: `${state.maxDepthNow.toFixed(3)} m`, bg: '#e0effe', color: '#0369a1' },
+              { label: 'Outlet y(L)', val: `${state.trueDepth[sol.J - 1].toFixed(3)} m`, bg: '#f1f5f9', color: '#0f172a' },
+              { label: 'Bed Drop', val: `${bedDrop.toFixed(2)} m`, bg: '#fef3c7', color: '#92400e' }
+            ];
+            const boxGap = 10;
+            const boxW = (outW - pad * 2 - boxGap * (hudItems.length - 1)) / hudItems.length;
+            const boxY = 40;
+            const boxH = 36;
+
+            hudItems.forEach((item, idx) => {
+              const bx = pad + idx * (boxW + boxGap);
+              ctx.fillStyle = item.bg;
+              drawRoundedRectPath(ctx, bx, boxY, boxW, boxH, 7);
+              ctx.fill();
+
+              ctx.font = '600 10px "Inter", sans-serif';
+              ctx.fillStyle = '#475569';
+              ctx.textAlign = 'left';
+              ctx.fillText(item.label, bx + 10, boxY + 14);
+
+              ctx.font = '700 12px "JetBrains Mono", monospace';
+              ctx.fillStyle = item.color;
+              ctx.fillText(item.val, bx + 10, boxY + 29);
+            });
+
+            // Draw longitudinal profile Chart.js canvas cleanly scaled into body
+            const chartAreaX = pad;
+            const chartAreaY = headerH + 10;
+            const chartAreaW = outW - pad * 2;
+            const chartAreaH = outH - headerH - 20;
+            const srcCanvas = profileChartInstance.canvas;
+            const srcAspect = srcCanvas.width / Math.max(1, srcCanvas.height);
+            let drawW = chartAreaW;
+            let drawH = drawW / srcAspect;
+            if (drawH > chartAreaH) {
+              drawH = chartAreaH;
+              drawW = drawH * srcAspect;
+            }
+            const drawX = chartAreaX + (chartAreaW - drawW) * 0.5;
+            const drawY = chartAreaY + (chartAreaH - drawH) * 0.5;
+            ctx.drawImage(srcCanvas, drawX, drawY, drawW, drawH);
+
+            framesRgba.push(ctx.getImageData(0, 0, outW, outH).data);
+
+            if (f % 4 === 0) {
+              const pct = Math.round(((f + 1) / numFrames) * 80);
+              labelEl.textContent = `Rendering ${pct}%...`;
+              await new Promise(r => setTimeout(r, 0));
+            }
+          }
+
+          labelEl.textContent = 'Encoding GIF...';
+          await new Promise(r => setTimeout(r, 10));
+
+          const delayCs = Math.max(3, Math.min(25, Math.round(9 / animState.speed)));
+          const gifBlob = encodeGif89a(framesRgba, outW, outH, delayCs);
+          triggerBlobDownload(gifBlob, `longitudinal_profile_${sol.params.scheme}.gif`);
+        } finally {
+          animState.framePos = prevFramePos;
+          animState.isPlaying = prevPlaying;
+          updatePlayPauseUI();
+          renderProfileFrame();
+          btn.disabled = false;
+          labelEl.textContent = 'Download Profile GIF';
+        }
+      }
+
+      async function exportCrossSectionsGIF() {
+        if (!lastSolution) return;
+        const sol = lastSolution;
+        const btn = document.getElementById('btnDownloadCrossSectionsGif');
+        const labelEl = document.getElementById('btnCrossSectionsGifLabel');
+        const prevPlaying = animState.isPlaying;
+        const prevFramePos = animState.framePos;
+
+        btn.disabled = true;
+        animState.isPlaying = false;
+        updatePlayPauseUI();
+        labelEl.textContent = 'Rendering 0%...';
+
+        try {
+          const bankHeight = Math.max(sol.globalMaxDepth * 1.25, 0.1);
+          const cols = Math.min(sol.J, sol.J <= 4 ? sol.J : sol.J <= 9 ? 3 : 4);
+          const rows = Math.ceil(sol.J / cols);
+          const cardW = 248;
+          const cardH = 192;
+          const gap = 12;
+          const pad = 16;
+          const headerH = 56;
+
+          const outW = pad * 2 + cols * cardW + (cols - 1) * gap;
+          const outH = headerH + pad * 2 + rows * cardH + (rows - 1) * gap;
+
+          const offCanvas = document.createElement('canvas');
+          offCanvas.width = outW;
+          offCanvas.height = outH;
+          const ctx = offCanvas.getContext('2d', { willReadFrequently: true });
+
+          const numFrames = Math.min(48, Math.max(16, sol.Nt + 1));
+          const framesRgba = [];
+
+          for (let f = 0; f < numFrames; f++) {
+            const framePos = numFrames > 1 ? (f / (numFrames - 1)) * sol.Nt : 0;
+            const state = getInterpolatedProfileAtFrame(sol, framePos);
+
+            // Outer panel background (matching DOM bg-slate-50)
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, outW, outH);
+
+            // Header bar
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, outW, headerH);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, headerH);
+            ctx.lineTo(outW, headerH);
+            ctx.stroke();
+
+            ctx.font = '700 14px "Inter", sans-serif';
+            ctx.fillStyle = '#0f172a';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Animated Cross-Sectional View Grid (x0 to x${sol.J - 1})`, pad, 24);
+
+            ctx.font = '500 11px "Inter", sans-serif';
+            ctx.fillStyle = '#64748b';
+            ctx.fillText(
+              `Width B = ${sol.params.B} m | Bank Height = ${bankHeight.toFixed(2)} m | Scheme: ${sol.params.scheme.toUpperCase()}`,
+              pad,
+              43
+            );
+
+            // Time badge on right of header
+            const timeBadgeText = `t = ${state.currentTime.toFixed(2)} ${sol.params.timeUnit}`;
+            ctx.fillStyle = '#e0effe';
+            drawRoundedRectPath(ctx, outW - pad - 130, 14, 130, 28, 7);
+            ctx.fill();
+            ctx.font = '700 12px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#0c4a6e';
+            ctx.textAlign = 'center';
+            ctx.fillText(timeBadgeText, outW - pad - 65, 32);
+
+            // Render every section card matching DOM colors
+            for (let j = 0; j < sol.J; j++) {
+              const col = j % cols;
+              const row = Math.floor(j / cols);
+              const cx = pad + col * (cardW + gap);
+              const cy = headerH + pad + row * (cardH + gap);
+
+              // Card container (matching DOM bg-white border-slate-200)
+              ctx.fillStyle = '#ffffff';
+              ctx.strokeStyle = '#e2e8f0';
+              ctx.lineWidth = 1;
+              drawRoundedRectPath(ctx, cx, cy, cardW, cardH, 10);
+              ctx.fill();
+              ctx.stroke();
+
+              // Card header
+              ctx.font = '700 11px "JetBrains Mono", monospace';
+              ctx.fillStyle = '#0f172a';
+              ctx.textAlign = 'left';
+              ctx.fillText(`x${j} (${sol.xCoords[j]} m)`, cx + 10, cy + 18);
+
+              if (j === 0 || j === sol.J - 1) {
+                const badgeText = j === 0 ? 'Inlet BC' : 'Outlet';
+                const badgeW = j === 0 ? 48 : 40;
+                const badgeX = cx + cardW - 10 - badgeW;
+                ctx.fillStyle = j === 0 ? '#e0effe' : '#fef3c7';
+                drawRoundedRectPath(ctx, badgeX, cy + 7, badgeW, 15, 4);
+                ctx.fill();
+                ctx.font = '600 9.5px "Inter", sans-serif';
+                ctx.fillStyle = j === 0 ? '#0c4a6e' : '#92400e';
+                ctx.textAlign = 'center';
+                ctx.fillText(badgeText, badgeX + badgeW * 0.5, cy + 17.5);
+              } else {
+                ctx.font = '500 10px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#64748b';
+                ctx.textAlign = 'right';
+                ctx.fillText(`z=${sol.bedElevations[j].toFixed(1)}m`, cx + cardW - 10, cy + 18);
+              }
+
+              // Cross-section graphic box (matching DOM bg-slate-50/60 border-slate-100)
+              const csX = cx + 8;
+              const csY = cy + 25;
+              const csW = cardW - 16;
+              const csH = 104;
+              ctx.save();
+              drawRoundedRectPath(ctx, csX, csY, csW, csH, 6);
+              ctx.clip();
+              ctx.translate(csX, csY);
+              renderCrossSectionGraphic(ctx, csW, csH, sol, j, bankHeight, state.trueDepth[j], '#f8fafc');
+              ctx.restore();
+
+              ctx.strokeStyle = '#f1f5f9';
+              ctx.lineWidth = 1;
+              drawRoundedRectPath(ctx, csX, csY, csW, csH, 6);
+              ctx.stroke();
+
+              // Telemetry footer inside card
+              const yNow = state.trueDepth[j];
+              const qNow = state.interpQ[j];
+              const rise = yNow - sol.depths[0][j];
+              const yPeak = sol.sectionPeakDepths[j];
+
+              const row1Y = cy + 146;
+              const row2Y = cy + 164;
+              const row3Y = cy + 181;
+
+              ctx.font = '500 10px "Inter", sans-serif';
+              ctx.fillStyle = '#64748b';
+              ctx.textAlign = 'left';
+              ctx.fillText('Depth y:', cx + 10, row1Y);
+              ctx.fillText('Peak ypeak:', cx + 10, row2Y);
+              ctx.fillText('Rise Δy / Q:', cx + 10, row3Y);
+
+              ctx.font = '700 10px "JetBrains Mono", monospace';
+              ctx.textAlign = 'right';
+              ctx.fillStyle = '#0c4a6e';
+              ctx.fillText(`${yNow.toFixed(3)} m`, cx + cardW - 10, row1Y);
+
+              ctx.fillStyle = '#b45309';
+              ctx.fillText(`${yPeak.toFixed(3)} m`, cx + cardW - 10, row2Y);
+
+              ctx.fillStyle = rise > 0.002 ? '#047857' : '#334155';
+              ctx.fillText(`${rise >= 0 ? '+' : ''}${rise.toFixed(3)}m | ${qNow.toFixed(1)}m³/s`, cx + cardW - 10, row3Y);
+            }
+
+            framesRgba.push(ctx.getImageData(0, 0, outW, outH).data);
+
+            if (f % 4 === 0) {
+              const pct = Math.round(((f + 1) / numFrames) * 80);
+              labelEl.textContent = `Rendering ${pct}%...`;
+              await new Promise(r => setTimeout(r, 0));
+            }
+          }
+
+          labelEl.textContent = 'Encoding GIF...';
+          await new Promise(r => setTimeout(r, 10));
+
+          const delayCs = Math.max(3, Math.min(25, Math.round(9 / animState.speed)));
+          const gifBlob = encodeGif89a(framesRgba, outW, outH, delayCs);
+          triggerBlobDownload(gifBlob, `cross_sections_grid_${sol.params.scheme}.gif`);
+        } finally {
+          animState.framePos = prevFramePos;
+          animState.isPlaying = prevPlaying;
+          updatePlayPauseUI();
+          renderProfileFrame();
+          btn.disabled = false;
+          labelEl.textContent = 'Download Cross-Sections GIF';
+        }
+      }
+
+      // =========================================================================
+      // 10. MAIN SOLVE ORCHESTRATOR & EVENT WIRING
+      // =========================================================================
+      function runSolver() {
+        const validParams = validateAllInputs();
+        if (!validParams) return;
+
+        const sol = solveKinematicWave(validParams);
+        lastSolution = sol;
+        animState.framePos = 0;
+        animState.lastTimestamp = null;
+
+        renderAlerts(sol);
+        renderKPIs(sol);
+        renderChart(sol);
+        renderResultsTable(sol);
+        initOrUpdateProfileChart(sol);
+      }
+
+      schemeSelect.addEventListener('change', () => {
+        updateFormulaHeader();
+        runSolver();
+      });
+
+      unitMinBtn.addEventListener('click', () => {
+        setTimeUnit('min');
+        runSolver();
+      });
+
+      unitSecBtn.addEventListener('click', () => {
+        setTimeUnit('sec');
+        runSolver();
+      });
+
+      document.getElementById('btnSolve').addEventListener('click', runSolver);
+
+      document.getElementById('btnLoadExample').addEventListener('click', () => {
+        if (timeUnit !== 'min') setTimeUnit('min');
+        document.getElementById('inputDx').value = '900';
+        document.getElementById('inputDt').value = '3';
+        document.getElementById('inputRuntime').value = '120';
+        document.getElementById('inputQ0').value = '57';
+        document.getElementById('inputB').value = '60';
+        document.getElementById('inputL').value = '7200';
+        document.getElementById('inputS0').value = '0.01';
+        document.getElementById('inputN').value = '0.035';
+        populateBcTable(DEFAULT_BC);
+        runSolver();
+      });
+
+      document.getElementById('btnClearBC').addEventListener('click', () => {
+        populateBcTable([]);
+        errBcTable.classList.add('hidden');
+      });
+
+      precisionSelect.addEventListener('change', () => {
+        if (lastSolution) renderResultsTable(lastSolution);
+      });
+
+      document.getElementById('btnExportCSV').addEventListener('click', () => {
+        if (lastSolution) exportSolutionToCSV(lastSolution);
+      });
+
+      document.getElementById('btnDownloadPNG').addEventListener('click', downloadHydrographPNG);
+
+      document.getElementById('btnDownloadProfileGif').addEventListener('click', exportLongitudinalProfileGIF);
+
+      document.getElementById('btnDownloadCrossSectionsGif').addEventListener('click', exportCrossSectionsGIF);
+
+      depthExagSelect.addEventListener('change', () => {
+        depthExagScale = Number(depthExagSelect.value) || 1;
+        if (lastSolution) {
+          initOrUpdateProfileChart(lastSolution);
+        }
+      });
+
+      btnAnimPlayPause.addEventListener('click', () => {
+        animState.isPlaying = !animState.isPlaying;
+        animState.lastTimestamp = null;
+        updatePlayPauseUI();
+      });
+
+      btnAnimReset.addEventListener('click', () => {
+        animState.framePos = 0;
+        animState.lastTimestamp = null;
+        renderProfileFrame();
+      });
+
+      animTimeSlider.addEventListener('input', () => {
+        animState.isPlaying = false;
+        animState.lastTimestamp = null;
+        updatePlayPauseUI();
+        animState.framePos = parseFloat(animTimeSlider.value) || 0;
+        renderProfileFrame();
+      });
+
+      animSpeedSlider.addEventListener('input', () => {
+        animState.speed = parseFloat(animSpeedSlider.value) || 1.0;
+        animSpeedReadout.textContent = `${animState.speed.toFixed(2)}×`;
+      });
+
+      // Clear individual field errors on edit
+      paramInputIds.forEach(id => {
+        document.getElementById(id).addEventListener('input', () => setFieldError(id, ''));
+      });
+
+      // Redraw cross-section canvases cleanly on window resize
+      window.addEventListener('resize', () => {
+        if (lastSolution) renderProfileFrame();
+      });
+
+      // Initialize application on load
+      updateFormulaHeader();
+      populateBcTable(DEFAULT_BC);
+      updatePlayPauseUI();
+      runSolver();
+      startAnimationLoop();
+    })();
+  </script>
+</body>
+</html>

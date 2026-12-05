@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1D Kinematic Wave Solver (Saint-Venant Approximation)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            ocean: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              200: '#bae0fd',
+              500: '#0284c7',
+              600: '#0369a1',
+              700: '#075985',
+              800: '#0c4a6e',
+              900: '#082f49',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Tabular numerals for crisp alignment in engineering tables */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Clean fraction formatting for mathematical formulas */
+    .math-eq {
+      font-family: 'Times New Roman', Georgia, serif;
+      font-size: 1.05rem;
+      line-height: 1.4;
+      color: #0f172a;
+    }
+    .math-var {
+      font-style: italic;
+      font-weight: 600;
+    }
+    .math-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 0.2rem;
+      font-size: 0.9em;
+    }
+    .math-frac > span:first-child {
+      border-bottom: 1.5px solid #0f172a;
+      padding: 0 0.25rem 0.1rem;
+    }
+    .math-frac > span:last-child {
+      padding: 0.1rem 0.25rem 0;
+    }
+
+    /* Custom subtle scrollbars for data tables */
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Sticky table corner elevation */
+    .sticky-corner {
+      position: sticky;
+      top: 0;
+      left: 0;
+      z-index: 30;
+    }
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-40">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-ocean-700 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Wave SVG Icon -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 7c2-3 4-3 6 0s4 3 6 0 4-3 6 0" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+            1D Kinematic Wave Solver <span class="text-ocean-700 font-semibold">(Saint-Venant Approximation)</span>
+          </h1>
+          <p class="text-xs text-slate-500">
+            Rectangular Open-Channel Routing &bull; Explicit (FTBS) &amp; Implicit (BTBS) Finite Difference Schemes
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button id="btnLoadExample" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-ocean-50 text-ocean-800 border border-ocean-200 hover:bg-ocean-100 active:scale-[0.99] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Load Example (7.2 km Channel)
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Scheme Formula Bar -->
+    <div class="bg-slate-50 border-t border-slate-200/80">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 overflow-x-auto">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <span id="formulaBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-ocean-700 text-white">
+            Explicit (FTBS)
+          </span>
+          <div id="formulaDisplay" class="math-eq whitespace-nowrap"></div>
+        </div>
+        <div class="math-eq text-sm text-slate-600 whitespace-nowrap shrink-0">
+          where <span class="math-var">&alpha;</span> = (<span class="math-var">n</span><span class="math-var">B</span><sup>2/3</sup> / &radic;<span class="math-var">S</span><sub>0</sub>)<sup>3/5</sup>, &nbsp;
+          <span class="math-var">&beta;</span> = 3/5 = 0.6
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex-1">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT SIDEBAR: Inputs & Boundary Condition Table -->
+      <section class="lg:col-span-4 space-y-5">
+
+        <!-- Card 1: Model Parameters -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Hydraulic &amp; Grid Parameters</h2>
+            <span class="text-[11px] font-medium text-slate-500">All values &gt; 0</span>
+          </div>
+
+          <div class="p-5 space-y-4">
+            <!-- Numerical Scheme -->
+            <div>
+              <label for="schemeSelect" class="block text-xs font-semibold text-slate-700 mb-1">Numerical Scheme</label>
+              <select id="schemeSelect"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-ocean-500 focus:border-ocean-500">
+                <option value="explicit">Explicit (FTBS) Scheme</option>
+                <option value="implicit">Implicit (BTBS) Scheme</option>
+              </select>
+            </div>
+
+            <!-- Time Unit Toggle -->
+            <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              <div>
+                <span class="text-xs font-semibold text-slate-700">Time Input Unit (&Delta;t &amp; Runtime)</span>
+                <p id="unitConversionNote" class="text-[11px] text-slate-500 mt-0.5">
+                  Converted to SI seconds in PDE: &Delta;t<sub>s</sub> = &Delta;t<sub>min</sub> &times; 60
+                </p>
+              </div>
+              <div class="inline-flex rounded-lg bg-slate-200 p-0.5 shrink-0" role="group" aria-label="Time Unit">
+                <button type="button" id="unitMinBtn"
+                  class="px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-ocean-800 shadow-sm transition">
+                  min
+                </button>
+                <button type="button" id="unitSecBtn"
+                  class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+                  sec
+                </button>
+              </div>
+            </div>
+
+            <!-- Grid & Time Inputs -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <!-- Space Step -->
+              <div>
+                <label for="inputDx" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Space Step, &Delta;x <span class="text-slate-400 font-normal">(m)</span>
+                </label>
+                <input id="inputDx" type="text" inputmode="decimal" value="900"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputDx" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Time Step -->
+              <div>
+                <label for="inputDt" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Time Step, &Delta;t <span class="time-unit-label text-slate-400 font-normal">(min)</span>
+                </label>
+                <input id="inputDt" type="text" inputmode="decimal" value="3"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputDt" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Simulation Runtime -->
+              <div>
+                <label for="inputRuntime" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Simulation Runtime <span class="time-unit-label text-slate-400 font-normal">(min)</span>
+                </label>
+                <input id="inputRuntime" type="text" inputmode="decimal" value="120"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputRuntime" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Initial Condition Q0 -->
+              <div>
+                <label for="inputQ0" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Initial Condition, Q<sup>0</sup> <span class="text-slate-400 font-normal">(m&sup3;/s)</span>
+                </label>
+                <input id="inputQ0" type="text" inputmode="decimal" value="57"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputQ0" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+            </div>
+
+            <hr class="border-slate-100" />
+
+            <!-- Channel Geometry & Roughness -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <!-- Channel Width B -->
+              <div>
+                <label for="inputB" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Channel Width, B <span class="text-slate-400 font-normal">(m)</span>
+                </label>
+                <input id="inputB" type="text" inputmode="decimal" value="60"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputB" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Channel Length L -->
+              <div>
+                <label for="inputL" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Channel Length, L <span class="text-slate-400 font-normal">(m)</span>
+                </label>
+                <input id="inputL" type="text" inputmode="decimal" value="7200"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputL" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Bed Slope S0 -->
+              <div>
+                <label for="inputS0" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Bed Slope, S<sub>0</sub> <span class="text-slate-400 font-normal">(m/m)</span>
+                </label>
+                <input id="inputS0" type="text" inputmode="decimal" value="0.01"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputS0" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+
+              <!-- Manning's n -->
+              <div>
+                <label for="inputN" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Manning's Roughness, n
+                </label>
+                <input id="inputN" type="text" inputmode="decimal" value="0.035"
+                  class="param-input w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-ocean-500" />
+                <p id="err-inputN" class="text-[11px] text-red-600 mt-1 hidden"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Excel-Like Left Boundary Condition Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Left Boundary Condition (x<sub>0</sub>)</h2>
+              <p class="text-[11px] text-slate-500 mt-0.5">Auto-expanding &bull; Paste directly from Excel / Sheets</p>
+            </div>
+            <button id="btnClearBC" type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 border border-slate-200 transition">
+              Clear Table
+            </button>
+          </div>
+
+          <div class="p-4">
+            <div class="max-h-72 overflow-y-auto custom-scroll border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 text-xs font-semibold sticky top-0 z-10">
+                  <tr>
+                    <th class="py-2 px-2.5 border-b border-r border-slate-200 w-10 text-center text-slate-400">#</th>
+                    <th class="py-2 px-3 border-b border-r border-slate-200">Time (min)</th>
+                    <th class="py-2 px-3 border-b border-r border-slate-200">Discharge Q (m&sup3;/s)</th>
+                    <th class="py-2 px-2 border-b border-slate-200 w-9 text-center"></th>
+                  </tr>
+                </thead>
+                <tbody id="bcTableBody" class="divide-y divide-slate-200 text-sm font-mono tabular-nums bg-white">
+                  <!-- Rows populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+            <p id="err-bcTable" class="text-xs text-red-600 mt-2 hidden"></p>
+
+            <!-- Primary Solve Button -->
+            <button id="btnSolve" type="button"
+              class="mt-4 w-full py-3 px-4 rounded-xl bg-ocean-700 hover:bg-ocean-800 active:scale-[0.99] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Solve &amp; Plot
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT MAIN WORKSPACE: Alerts, KPIs, Chart, Results Table -->
+      <section class="lg:col-span-8 space-y-5 min-w-0">
+
+        <!-- Alerts / Warnings Container -->
+        <div id="alertsContainer" class="space-y-2.5 hidden"></div>
+
+        <!-- Summary Metrics Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Parameter &alpha;</div>
+            <div id="kpiAlpha" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">&beta; = 0.60</div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Sections (J)</div>
+            <div id="kpiSections" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiReach" class="text-[11px] text-slate-400 mt-0.5">0 to -- m</div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Time Steps</div>
+            <div id="kpiSteps" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiDtSec" class="text-[11px] text-slate-400 mt-0.5">&Delta;t = -- s</div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Max Courant (Cr)</div>
+            <div id="kpiMaxCr" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiStabilityBadge" class="mt-1"></div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Outlet Peak Q</div>
+            <div id="kpiPeakQ" class="text-lg font-bold font-mono tabular-nums text-ocean-700 mt-1">--</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">m&sup3;/s at outlet</div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Time to Peak</div>
+            <div id="kpiPeakT" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiPeakUnit" class="text-[11px] text-slate-400 mt-0.5">at outlet section</div>
+          </div>
+        </div>
+
+        <!-- Interactive Hydrograph Chart Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Discharge Hydrographs (Q vs. t)</h2>
+              <p class="text-[11px] text-slate-500 mt-0.5">Click any legend item to toggle section curves &bull; Hover to inspect all sections</p>
+            </div>
+            <button id="btnDownloadPNG" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download Chart (PNG)
+            </button>
+          </div>
+          <div class="p-4 sm:p-5">
+            <div class="relative w-full h-[340px] sm:h-[400px]">
+              <canvas id="hydrographChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Complete Scrollable Results Table Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Computed Discharge Table (m&sup3;/s)</h2>
+              <p id="tableMeta" class="text-[11px] text-slate-500 mt-0.5">All section points from x<sub>0</sub> to x<sub>J-1</sub></p>
+            </div>
+
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <!-- Decimal Precision Selector -->
+              <div class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1">
+                <span class="text-xs text-slate-500 font-medium">Decimals:</span>
+                <select id="precisionSelect" class="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                </select>
+              </div>
+
+              <!-- Export CSV Button -->
+              <button id="btnExportCSV" type="button"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Export CSV
+              </button>
+            </div>
+          </div>
+
+          <div class="max-h-[460px] overflow-auto custom-scroll">
+            <table id="resultsTable" class="w-full text-right border-collapse font-mono tabular-nums text-xs sm:text-[13px]">
+              <thead id="resultsThead"></thead>
+              <tbody id="resultsTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <footer class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 text-center text-xs text-slate-400">
+    1D Saint-Venant Kinematic Wave Routing Solver &bull; SI Units (m, s, m&sup3;/s)
+  </footer>
+
+  <script>
+    /**
+     * 1D Kinematic Wave Solver (Saint-Venant Approximation)
+     * Supports Explicit (FTBS) and Implicit (BTBS) finite difference schemes.
+     */
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. STATE & CONSTANTS
+      // =========================================================================
+      const DEFAULT_BC = [
+        [0, 57], [12, 57], [24, 85], [36, 113], [48, 142],
+        [60, 170], [72, 142], [84, 113], [96, 85], [108, 57], [120, 57]
+      ];
+
+      let timeUnit = 'min'; // 'min' or 'sec'
+      let chartInstance = null;
+      let lastSolution = null; // Stores computed grid for re-rendering precision & CSV export
+
+      // DOM References
+      const schemeSelect = document.getElementById('schemeSelect');
+      const formulaBadge = document.getElementById('formulaBadge');
+      const formulaDisplay = document.getElementById('formulaDisplay');
+      const unitMinBtn = document.getElementById('unitMinBtn');
+      const unitSecBtn = document.getElementById('unitSecBtn');
+      const unitConversionNote = document.getElementById('unitConversionNote');
+      const bcTableBody = document.getElementById('bcTableBody');
+      const alertsContainer = document.getElementById('alertsContainer');
+      const precisionSelect = document.getElementById('precisionSelect');
+
+      const paramIds = [
+        'inputDx', 'inputDt', 'inputRuntime', 'inputQ0',
+        'inputB', 'inputL', 'inputS0', 'inputN'
+      ];
+
+      // =========================================================================
+      // 2. FORMULA DISPLAY RENDERING
+      // =========================================================================
+      function updateFormulaDisplay() {
+        const scheme = schemeSelect.value;
+        if (scheme === 'explicit') {
+          formulaBadge.textContent = 'Explicit (FTBS)';
+          formulaBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-ocean-700 text-white';
+          formulaDisplay.innerHTML = `
+            <span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span>+1</sup>
+            = <span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup>
+            &minus;
+            <span class="math-frac">
+              <span>1</span>
+              <span><span class="math-var">&alpha;&beta;</span>((<span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup> + <span class="math-var">Q</span><sub><span class="math-var">j</span>&minus;1</sub><sup><span class="math-var">n</span></sup>)/2)<sup><span class="math-var">&beta;</span>&minus;1</sup></span>
+            </span>
+            <span class="math-frac">
+              <span>&Delta;<span class="math-var">t</span></span>
+              <span>&Delta;<span class="math-var">x</span></span>
+            </span>
+            (<span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup> &minus; <span class="math-var">Q</span><sub><span class="math-var">j</span>&minus;1</sub><sup><span class="math-var">n</span></sup>)
+          `;
+        } else {
+          formulaBadge.textContent = 'Implicit (BTBS)';
+          formulaBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-700 text-white';
+          formulaDisplay.innerHTML = `
+            <span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span>+1</sup>
+            =
+            <span class="math-frac">
+              <span>
+                (&Delta;<span class="math-var">t</span>/&Delta;<span class="math-var">x</span>)<span class="math-var">Q</span><sub><span class="math-var">j</span>&minus;1</sub><sup><span class="math-var">n</span>+1</sup>
+                + <span class="math-var">&alpha;&beta;</span>((<span class="math-var">Q</span><sub><span class="math-var">j</span>&minus;1</sub><sup><span class="math-var">n</span>+1</sup> + <span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup>)/2)<sup><span class="math-var">&beta;</span>&minus;1</sup><span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup>
+              </span>
+              <span>
+                (&Delta;<span class="math-var">t</span>/&Delta;<span class="math-var">x</span>)
+                + <span class="math-var">&alpha;&beta;</span>((<span class="math-var">Q</span><sub><span class="math-var">j</span>&minus;1</sub><sup><span class="math-var">n</span>+1</sup> + <span class="math-var">Q</span><sub><span class="math-var">j</span></sub><sup><span class="math-var">n</span></sup>)/2)<sup><span class="math-var">&beta;</span>&minus;1</sup>
+              </span>
+            </span>
+          `;
+        }
+      }
+
+      // =========================================================================
+      // 3. TIME UNIT TOGGLE
+      // =========================================================================
+      function setTimeUnit(newUnit) {
+        if (timeUnit === newUnit) return;
+        timeUnit = newUnit;
+
+        const labels = document.querySelectorAll('.time-unit-label');
+        labels.forEach(el => {
+          el.textContent = `(${timeUnit})`;
+        });
+
+        if (timeUnit === 'min') {
+          unitMinBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-ocean-800 shadow-sm transition';
+          unitSecBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition';
+          unitConversionNote.innerHTML = 'Converted to SI seconds in PDE: &Delta;t<sub>s</sub> = &Delta;t<sub>min</sub> &times; 60';
+        } else {
+          unitSecBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-ocean-800 shadow-sm transition';
+          unitMinBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition';
+          unitConversionNote.innerHTML = 'Used directly in SI seconds; converted to min for BC interpolation';
+        }
+      }
+
+      // =========================================================================
+      // 4. EXCEL-LIKE AUTO-EXPANDING BOUNDARY CONDITION TABLE
+      // =========================================================================
+      function createBCRow(tVal = '', qVal = '') {
+        const tr = document.createElement('tr');
+        tr.className = 'group hover:bg-ocean-50/40 transition-colors';
+
+        tr.innerHTML = `
+          <td class="bc-row-idx py-1 px-2 border-r border-slate-200 text-center text-[11px] text-slate-400 select-none"></td>
+          <td class="p-0 border-r border-slate-200">
+            <input type="text" inputmode="decimal" data-col="0" value="${tVal}" placeholder="e.g. 0"
+              class="bc-cell w-full px-3 py-1.5 bg-transparent focus:bg-ocean-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ocean-500 text-slate-800" />
+          </td>
+          <td class="p-0 border-r border-slate-200">
+            <input type="text" inputmode="decimal" data-col="1" value="${qVal}" placeholder="e.g. 57"
+              class="bc-cell w-full px-3 py-1.5 bg-transparent focus:bg-ocean-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ocean-500 text-slate-800" />
+          </td>
+          <td class="p-0 text-center">
+            <button type="button" title="Delete row"
+              class="bc-del-btn p-1.5 text-slate-300 hover:text-red-600 transition">
+              <svg class="w-3.5 h-3.5 mx-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </td>
+        `;
+
+        // Attach cell listeners
+        const inputs = tr.querySelectorAll('.bc-cell');
+        inputs.forEach(input => {
+          input.addEventListener('input', () => {
+            ensureTrailingEmptyRow();
+            clearBCError();
+          });
+          input.addEventListener('keydown', handleBCKeydown);
+          input.addEventListener('paste', handleBCPaste);
+        });
+
+        const delBtn = tr.querySelector('.bc-del-btn');
+        delBtn.addEventListener('click', () => {
+          const rows = Array.from(bcTableBody.querySelectorAll('tr'));
+          if (tr === rows[rows.length - 1]) return; // Never delete the blank trailing row
+          tr.remove();
+          ensureTrailingEmptyRow();
+          renumberBCRows();
+        });
+
+        return tr;
+      }
+
+      function isRowEmpty(tr) {
+        const inputs = tr.querySelectorAll('.bc-cell');
+        return inputs[0].value.trim() === '' && inputs[1].value.trim() === '';
+      }
+
+      function ensureTrailingEmptyRow() {
+        const rows = Array.from(bcTableBody.querySelectorAll('tr'));
+        if (rows.length === 0 || !isRowEmpty(rows[rows.length - 1])) {
+          bcTableBody.appendChild(createBCRow('', ''));
+        }
+        renumberBCRows();
+      }
+
+      function renumberBCRows() {
+        const rows = Array.from(bcTableBody.querySelectorAll('tr'));
+        rows.forEach((tr, idx) => {
+          tr.querySelector('.bc-row-idx').textContent = idx + 1;
+          const delBtn = tr.querySelector('.bc-del-btn');
+          const isLast = idx === rows.length - 1;
+          delBtn.style.visibility = isLast ? 'hidden' : 'visible';
+        });
+      }
+
+      function populateBCTable(dataPairs) {
+        bcTableBody.innerHTML = '';
+        dataPairs.forEach(([t, q]) => {
+          bcTableBody.appendChild(createBCRow(String(t), String(q)));
+        });
+        ensureTrailingEmptyRow();
+      }
+
+      // Excel-like Keyboard Navigation (Enter, ArrowUp, ArrowDown)
+      function handleBCKeydown(e) {
+        const input = e.target;
+        const tr = input.closest('tr');
+        const col = Number(input.dataset.col);
+        const rows = Array.from(bcTableBody.querySelectorAll('tr'));
+        const rowIdx = rows.indexOf(tr);
+
+        if (e.key === 'ArrowDown' || e.key === 'Enter') {
+          e.preventDefault();
+          if (rowIdx + 1 < rows.length) {
+            rows[rowIdx + 1].querySelectorAll('.bc-cell')[col].focus();
+          }
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (rowIdx - 1 >= 0) {
+            rows[rowIdx - 1].querySelectorAll('.bc-cell')[col].focus();
+          }
+        }
+      }
+
+      // Excel / Google Sheets Multi-Row TSV/CSV Paste Support
+      function handleBCPaste(e) {
+        const clipboardText = (e.clipboardData || window.clipboardData).getData('text');
+        if (!clipboardText) return;
+
+        const lines = clipboardText
+          .replace(/\r\n/g, '\n')
+          .replace(/\r/g, '\n')
+          .split('\n')
+          .map(l => l.trim())
+          .filter(l => l.length > 0);
+
+        // If single value without delimiter, allow default paste
+        if (lines.length === 1 && !lines[0].includes('\t') && !lines[0].includes(',')) {
+          return;
+        }
+
+        e.preventDefault();
+        const startInput = e.target;
+        const startTr = startInput.closest('tr');
+        const startCol = Number(startInput.dataset.col);
+        let rows = Array.from(bcTableBody.querySelectorAll('tr'));
+        const startRowIdx = rows.indexOf(startTr);
+
+        lines.forEach((line, i) => {
+          const delimiter = line.includes('\t') ? '\t' : ',';
+          const parts = line.split(delimiter).map(s => s.trim());
+
+          // Ensure target row exists
+          while (bcTableBody.querySelectorAll('tr').length <= startRowIdx + i) {
+            bcTableBody.appendChild(createBCRow('', ''));
+          }
+          rows = Array.from(bcTableBody.querySelectorAll('tr'));
+          const cells = rows[startRowIdx + i].querySelectorAll('.bc-cell');
+
+          if (parts.length >= 2) {
+            cells[0].value = parts[0];
+            cells[1].value = parts[1];
+          } else if (parts.length === 1) {
+            cells[startCol].value = parts[0];
+          }
+        });
+
+        ensureTrailingEmptyRow();
+        clearBCError();
+      }
+
+      // =========================================================================
+      // 5. VALIDATION HELPERS
+      // =========================================================================
+      function setFieldError(id, msg) {
+        const input = document.getElementById(id);
+        const err = document.getElementById(`err-${id}`);
+        if (msg) {
+          input.classList.add('border-red-500', 'bg-red-50/40');
+          input.classList.remove('border-slate-300');
+          err.textContent = msg;
+          err.classList.remove('hidden');
+        } else {
+          input.classList.remove('border-red-500', 'bg-red-50/40');
+          input.classList.add('border-slate-300');
+          err.textContent = '';
+          err.classList.add('hidden');
+        }
+      }
+
+      function clearBCError() {
+        const err = document.getElementById('err-bcTable');
+        err.textContent = '';
+        err.classList.add('hidden');
+      }
+
+      function setBCError(msg) {
+        const err = document.getElementById('err-bcTable');
+        err.textContent = msg;
+        err.classList.remove('hidden');
+      }
+
+      function parsePositiveFloat(id, label) {
+        const raw = document.getElementById(id).value.trim();
+        if (raw === '') {
+          setFieldError(id, `${label} is required.`);
+          return null;
+        }
+        const val = Number(raw);
+        if (!Number.isFinite(val) || val <= 0) {
+          setFieldError(id, `${label} must be a positive number (> 0).`);
+          return null;
+        }
+        setFieldError(id, null);
+        return val;
+      }
+
+      function validateAllInputs() {
+        let valid = true;
+        const dx = parsePositiveFloat('inputDx', 'Space step Δx');
+        const dt = parsePositiveFloat('inputDt', 'Time step Δt');
+        const runtime = parsePositiveFloat('inputRuntime', 'Simulation runtime');
+        const Q0 = parsePositiveFloat('inputQ0', 'Initial condition Q⁰');
+        const B = parsePositiveFloat('inputB', 'Channel width B');
+        const L = parsePositiveFloat('inputL', 'Channel length L');
+        const S0 = parsePositiveFloat('inputS0', 'Bed slope S₀');
+        const n = parsePositiveFloat('inputN', "Manning's n");
+
+        if ([dx, dt, runtime, Q0, B, L, S0, n].some(v => v === null)) {
+          valid = false;
+        }
+
+        if (dx !== null && L !== null && dx > L) {
+          setFieldError('inputDx', 'Δx must be ≤ channel length L.');
+          valid = false;
+        }
+
+        if (dt !== null && runtime !== null && dt > runtime) {
+          setFieldError('inputDt', 'Δt must be ≤ simulation runtime.');
+          valid = false;
+        }
+
+        // Guard against excessive grid sizes
+        if (dx !== null && L !== null) {
+          const J = Math.floor(L / dx + 1e-9) + 1;
+          if (J > 400) {
+            setFieldError('inputDx', `Too many sections (${J} > 400). Increase Δx.`);
+            valid = false;
+          }
+        }
+        if (dt !== null && runtime !== null) {
+          const Nt = Math.floor(runtime / dt + 1e-9);
+          if (Nt > 5000) {
+            setFieldError('inputDt', `Too many time steps (${Nt} > 5000). Increase Δt.`);
+            valid = false;
+          }
+        }
+
+        // Validate Left Boundary Condition table
+        clearBCError();
+        const bcRows = Array.from(bcTableBody.querySelectorAll('tr'));
+        const bcPoints = [];
+        for (let i = 0; i < bcRows.length; i++) {
+          const cells = bcRows[i].querySelectorAll('.bc-cell');
+          const tStr = cells[0].value.trim();
+          const qStr = cells[1].value.trim();
+
+          if (tStr === '' && qStr === '') continue; // Skip blank trailing/empty rows
+
+          if (tStr === '' || qStr === '') {
+            setBCError(`Row ${i + 1}: Both Time and Discharge must be filled.`);
+            valid = false;
+            break;
+          }
+          const tVal = Number(tStr);
+          const qVal = Number(qStr);
+          if (!Number.isFinite(tVal) || tVal < 0) {
+            setBCError(`Row ${i + 1}: Time must be a non-negative number (≥ 0).`);
+            valid = false;
+            break;
+          }
+          if (!Number.isFinite(qVal) || qVal <= 0) {
+            setBCError(`Row ${i + 1}: Discharge Q must be a positive number (> 0).`);
+            valid = false;
+            break;
+          }
+          if (bcPoints.length > 0 && tVal <= bcPoints[bcPoints.length - 1].t) {
+            setBCError(`Row ${i + 1}: Time (${tVal}) must be strictly greater than previous time (${bcPoints[bcPoints.length - 1].t}).`);
+            valid = false;
+            break;
+          }
+          bcPoints.push({ t: tVal, q: qVal });
+        }
+
+        if (valid && bcPoints.length < 1) {
+          setBCError('Enter at least 1 valid boundary condition row (2+ rows for time-varying inflow).');
+          valid = false;
+        }
+
+        if (!valid) return null;
+
+        return {
+          scheme: schemeSelect.value,
+          timeUnit,
+          dx, dt, runtime, Q0, B, L, S0, n,
+          bcPoints
+        };
+      }
+
+      // =========================================================================
+      // 6. LINEAR INTERPOLATION FOR LEFT BOUNDARY CONDITION
+      // =========================================================================
+      function interpolateBC(tMin, bcPoints) {
+        if (bcPoints.length === 1) {
+          return { q: bcPoints[0].q, extrapolatedAfter: false };
+        }
+        if (tMin <= bcPoints[0].t) {
+          return { q: bcPoints[0].q, extrapolatedAfter: false };
+        }
+        const last = bcPoints[bcPoints.length - 1];
+        if (tMin >= last.t) {
+          return { q: last.q, extrapolatedAfter: tMin > last.t + 1e-9 };
+        }
+        // Linear search (bcPoints is small & sorted)
+        for (let i = 0; i < bcPoints.length - 1; i++) {
+          const p0 = bcPoints[i];
+          const p1 = bcPoints[i + 1];
+          if (tMin >= p0.t && tMin <= p1.t) {
+            const frac = (tMin - p0.t) / (p1.t - p0.t);
+            return { q: p0.q + frac * (p1.q - p0.q), extrapolatedAfter: false };
+          }
+        }
+        return { q: last.q, extrapolatedAfter: false };
+      }
+
+      // =========================================================================
+      // 7. KINEMATIC WAVE SOLVER (EXPLICIT FTBS & IMPLICIT BTBS)
+      // =========================================================================
+      function solveKinematicWave(params) {
+        const { scheme, timeUnit: unit, dx, dt, runtime, Q0, B, L, S0, n, bcPoints } = params;
+
+        const beta = 3 / 5; // 0.6
+        const alpha = Math.pow((n * Math.pow(B, 2 / 3)) / Math.sqrt(S0), 3 / 5);
+
+        const dt_sec = unit === 'min' ? dt * 60 : dt;
+        const dt_min = unit === 'min' ? dt : dt / 60;
+        const dtOverDx = dt_sec / dx;
+
+        // Grid dimensions
+        const N = Math.floor(L / dx + 1e-9);
+        const J = N + 1; // x_0 to x_{J-1}
+        const Nt = Math.floor(runtime / dt + 1e-9);
+
+        const warnings = [];
+        const infos = [];
+
+        // Soft warnings for non-integer divisions
+        const actualL = N * dx;
+        if (Math.abs(L - actualL) > 1e-6) {
+          warnings.push(`L / Δx is not an exact integer. Simulated reach length is ${actualL.toLocaleString()} m (${J} sections from x₀ to x${J - 1}).`);
+        }
+        const actualRuntime = Nt * dt;
+        if (Math.abs(runtime - actualRuntime) > 1e-6) {
+          warnings.push(`Runtime / Δt is not an exact integer. Simulated duration is ${actualRuntime.toLocaleString()} ${unit} (${Nt + 1} time rows).`);
+        }
+
+        // Spatial coordinates & Time array
+        const xCoords = Array.from({ length: J }, (_, j) => j * dx);
+        const times = Array.from({ length: Nt + 1 }, (_, k) => k * dt);
+
+        // Allocate Q[n][j]
+        const Q = Array.from({ length: Nt + 1 }, () => new Float64Array(J));
+
+        // 1. Initial Condition: Row 0 (t = 0) filled with Q0
+        for (let j = 0; j < J; j++) {
+          Q[0][j] = Q0;
+        }
+
+        // 2. Left Boundary Condition: Column j = 0 interpolated at every time step
+        let heldAfterLast = false;
+        for (let k = 0; k <= Nt; k++) {
+          const tMin = k * dt_min;
+          const interp = interpolateBC(tMin, bcPoints);
+          Q[k][0] = interp.q;
+          if (interp.extrapolatedAfter) heldAfterLast = true;
+        }
+        if (heldAfterLast) {
+          const lastPt = bcPoints[bcPoints.length - 1];
+          infos.push(`Simulation extends past the last boundary time (${lastPt.t} min); inflow at x₀ is held constant at ${lastPt.q} m³/s.`);
+        }
+
+        // 3. Time-Marching Finite Difference Sweep
+        let maxCr = 0;
+        let hasInvalidQ = false;
+
+        for (let k = 0; k < Nt; k++) {
+          for (let j = 1; j < J; j++) {
+            if (scheme === 'explicit') {
+              // Explicit FTBS
+              const qAvg = (Q[k][j] + Q[k][j - 1]) / 2;
+              const denom = alpha * beta * Math.pow(Math.max(qAvg, 1e-9), beta - 1);
+              const ck = 1 / denom;
+              const Cr = ck * dtOverDx;
+              if (Cr > maxCr) maxCr = Cr;
+
+              const qNext = Q[k][j] - Cr * (Q[k][j] - Q[k][j - 1]);
+              Q[k + 1][j] = qNext;
+              if (!Number.isFinite(qNext) || qNext <= 0) hasInvalidQ = true;
+            } else {
+              // Implicit BTBS
+              const qAvg = (Q[k + 1][j - 1] + Q[k][j]) / 2;
+              const abTerm = alpha * beta * Math.pow(Math.max(qAvg, 1e-9), beta - 1);
+              const Cr = (1 / abTerm) * dtOverDx;
+              if (Cr > maxCr) maxCr = Cr;
+
+              const qNext = (dtOverDx * Q[k + 1][j - 1] + abTerm * Q[k][j]) / (dtOverDx + abTerm);
+              Q[k + 1][j] = qNext;
+              if (!Number.isFinite(qNext) || qNext <= 0) hasInvalidQ = true;
+            }
+          }
+        }
+
+        // Outlet peak discharge & time to peak
+        const outletIdx = J - 1;
+        let peakQ = -Infinity;
+        let peakTime = 0;
+        for (let k = 0; k <= Nt; k++) {
+          if (Q[k][outletIdx] > peakQ) {
+            peakQ = Q[k][outletIdx];
+            peakTime = times[k];
+          }
+        }
+
+        return {
+          params, alpha, beta, dt_sec, J, Nt, xCoords, times, Q,
+          maxCr, hasInvalidQ, peakQ, peakTime, warnings, infos
+        };
+      }
+
+      // =========================================================================
+      // 8. RENDERING: ALERTS, KPIs, CHART, TABLE
+      // =========================================================================
+      function renderAlerts(sol) {
+        alertsContainer.innerHTML = '';
+        const banners = [];
+
+        // Explicit CFL Stability Warning
+        if (sol.params.scheme === 'explicit' && sol.maxCr > 1) {
+          banners.push({
+            type: 'danger',
+            title: `CFL Stability Warning (Cr_max = ${sol.maxCr.toFixed(3)} > 1.0)`,
+            text: 'The Explicit (FTBS) scheme violates the Courant–Friedrichs–Lewy condition (Cr ≤ 1), which can cause numerical oscillations or blow-up. Decrease Δt, increase Δx, or switch to the unconditionally stable Implicit (BTBS) scheme.'
+          });
+        }
+
+        if (sol.hasInvalidQ) {
+          banners.push({
+            type: 'danger',
+            title: 'Non-Physical Discharge Detected (Q ≤ 0 or NaN)',
+            text: 'Numerical instability produced zero, negative, or undefined discharge values. Reduce Δt or switch to the Implicit (BTBS) scheme.'
+          });
+        }
+
+        sol.warnings.forEach(w => {
+          banners.push({ type: 'warning', title: 'Grid Discretization Note', text: w });
+        });
+
+        sol.infos.forEach(info => {
+          banners.push({ type: 'info', title: 'Boundary Extrapolation Note', text: info });
+        });
+
+        if (banners.length === 0) {
+          alertsContainer.classList.add('hidden');
+          return;
+        }
+
+        const styles = {
+          danger: 'bg-red-50 border-red-200 text-red-800',
+          warning: 'bg-amber-50 border-amber-200 text-amber-900',
+          info: 'bg-ocean-50 border-ocean-200 text-ocean-900'
+        };
+
+        banners.forEach(b => {
+          const div = document.createElement('div');
+          div.className = `rounded-xl border px-4 py-3 text-xs sm:text-sm ${styles[b.type]}`;
+          div.innerHTML = `<strong class="font-semibold">${b.title}:</strong> ${b.text}`;
+          alertsContainer.appendChild(div);
+        });
+        alertsContainer.classList.remove('hidden');
+      }
+
+      function renderKPIs(sol) {
+        document.getElementById('kpiAlpha').textContent = sol.alpha.toFixed(4);
+        document.getElementById('kpiSections').textContent = sol.J;
+        document.getElementById('kpiReach').textContent = `0 to ${sol.xCoords[sol.J - 1].toLocaleString()} m`;
+        document.getElementById('kpiSteps').textContent = sol.Nt + 1;
+        document.getElementById('kpiDtSec').textContent = `Δt = ${sol.dt_sec.toLocaleString()} s`;
+        document.getElementById('kpiMaxCr').textContent = sol.maxCr.toFixed(3);
+
+        const badgeEl = document.getElementById('kpiStabilityBadge');
+        if (sol.params.scheme === 'implicit') {
+          badgeEl.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">Unconditionally Stable</span>`;
+        } else if (sol.maxCr <= 1) {
+          badgeEl.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">Stable (Cr ≤ 1)</span>`;
+        } else {
+          badgeEl.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 text-red-800">Unstable (Cr &gt; 1)</span>`;
+        }
+
+        document.getElementById('kpiPeakQ').textContent = Number.isFinite(sol.peakQ) ? sol.peakQ.toFixed(2) : 'NaN';
+        document.getElementById('kpiPeakT').textContent = `${Number(sol.peakTime.toFixed(2))} ${sol.params.timeUnit}`;
+        document.getElementById('kpiPeakUnit').textContent = `at x${sol.J - 1} (${sol.xCoords[sol.J - 1].toLocaleString()} m)`;
+      }
+
+      // Perceptually ordered color gradient from upstream ocean blue -> teal -> amber -> crimson
+      function getSectionColor(idx, total) {
+        const t = total <= 1 ? 0 : idx / (total - 1);
+        // Hue sweeps smoothly from 210 (deep blue) -> 165 (teal) -> 38 (amber) -> 5 (crimson)
+        const stops = [
+          [3, 105, 161],   // ocean-600
+          [13, 148, 136],  // teal-600
+          [217, 119, 6],   // amber-600
+          [220, 38, 38]    // red-600
+        ];
+        const scaled = t * (stops.length - 1);
+        const i = Math.min(Math.floor(scaled), stops.length - 2);
+        const f = scaled - i;
+        const r = Math.round(stops[i][0] + f * (stops[i + 1][0] - stops[i][0]));
+        const g = Math.round(stops[i][1] + f * (stops[i + 1][1] - stops[i][1]));
+        const b = Math.round(stops[i][2] + f * (stops[i + 1][2] - stops[i][2]));
+        return `rgb(${r}, ${g}, ${b})`;
+      }
+
+      function renderChart(sol) {
+        const ctx = document.getElementById('hydrographChart').getContext('2d');
+        if (chartInstance) {
+          chartInstance.destroy();
+        }
+
+        const datasets = [];
+        for (let j = 0; j < sol.J; j++) {
+          const color = getSectionColor(j, sol.J);
+          const data = new Array(sol.Nt + 1);
+          for (let k = 0; k <= sol.Nt; k++) {
+            data[k] = { x: sol.times[k], y: Number.isFinite(sol.Q[k][j]) ? sol.Q[k][j] : null };
+          }
+          datasets.push({
+            label: `x${j} (${sol.xCoords[j].toLocaleString()} m)`,
+            data,
+            borderColor: color,
+            backgroundColor: color,
+            borderWidth: j === 0 || j === sol.J - 1 ? 2.5 : 1.75,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            tension: 0.15,
+            fill: false
+          });
+        }
+
+        chartInstance = new Chart(ctx, {
+          type: 'line',
+          data: { datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+              mode: 'index',
+              intersect: false
+            },
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: {
+                  usePointStyle: true,
+                  boxWidth: 8,
+                  padding: 12,
+                  font: { family: 'Inter, sans-serif', size: 11 }
+                }
+              },
+              tooltip: {
+                backgroundColor: 'rgba(15, 23, 42, 0.94)',
+                titleFont: { family: 'Inter, sans-serif', size: 12, weight: '600' },
+                bodyFont: { family: 'JetBrains Mono, monospace', size: 11 },
+                padding: 10,
+                callbacks: {
+                  title: (items) => `Time: ${items[0].parsed.x.toFixed(2)} ${sol.params.timeUnit}`,
+                  label: (item) => ` ${item.dataset.label}: ${item.parsed.y !== null ? item.parsed.y.toFixed(2) : 'NaN'} m³/s`
+                }
+              }
+            },
+            scales: {
+              x: {
+                type: 'linear',
+                min: 0,
+                max: sol.times[sol.Nt],
+                title: {
+                  display: true,
+                  text: `Time (${sol.params.timeUnit})`,
+                  font: { family: 'Inter, sans-serif', size: 12, weight: '600' },
+                  color: '#334155'
+                },
+                grid: { color: '#f1f5f9' },
+                ticks: { font: { family: 'JetBrains Mono, monospace', size: 11 }, color: '#64748b' }
+              },
+              y: {
+                title: {
+                  display: true,
+                  text: 'Discharge Q (m³/s)',
+                  font: { family: 'Inter, sans-serif', size: 12, weight: '600' },
+                  color: '#334155'
+                },
+                grid: { color: '#f1f5f9' },
+                ticks: { font: { family: 'JetBrains Mono, monospace', size: 11 }, color: '#64748b' }
+              }
+            }
+          }
+        });
+      }
+
+      function renderResultsTable(sol) {
+        const decimals = Number(precisionSelect.value);
+        const thead = document.getElementById('resultsThead');
+        const tbody = document.getElementById('resultsTbody');
+
+        document.getElementById('tableMeta').textContent =
+          `${sol.Nt + 1} time rows × ${sol.J} sections (${sol.params.scheme === 'explicit' ? 'Explicit FTBS' : 'Implicit BTBS'})`;
+
+        // Build Header
+        let headHTML = '<tr class="bg-slate-100 text-slate-700 font-semibold">';
+        headHTML += `<th class="sticky-corner bg-slate-200/95 py-2.5 px-3.5 border-b border-r border-slate-300 text-left whitespace-nowrap">Time (${sol.params.timeUnit})</th>`;
+        for (let j = 0; j < sol.J; j++) {
+          headHTML += `<th class="sticky-header bg-slate-100 py-2.5 px-3 border-b border-r border-slate-200 whitespace-nowrap">x<sub>${j}</sub> <span class="text-slate-400 font-normal">(${sol.xCoords[j].toLocaleString()} m)</span></th>`;
+        }
+        headHTML += '</tr>';
+        thead.innerHTML = headHTML;
+
+        // Build Body using document fragment for fast rendering
+        const frag = document.createDocumentFragment();
+        for (let k = 0; k <= sol.Nt; k++) {
+          const tr = document.createElement('tr');
+          tr.className = k % 2 === 0 ? 'bg-white hover:bg-ocean-50/50' : 'bg-slate-50/50 hover:bg-ocean-50/50';
+
+          let rowHTML = `<td class="sticky-col ${k % 2 === 0 ? 'bg-white' : 'bg-slate-50'} py-1.5 px-3.5 border-r border-slate-200 text-left font-semibold text-slate-700 whitespace-nowrap">${Number(sol.times[k].toFixed(4))}</td>`;
+          for (let j = 0; j < sol.J; j++) {
+            const val = sol.Q[k][j];
+            const isBad = !Number.isFinite(val) || val <= 0;
+            const formatted = Number.isFinite(val) ? val.toFixed(decimals) : 'NaN';
+            rowHTML += `<td class="py-1.5 px-3 border-r border-slate-100 whitespace-nowrap ${isBad ? 'text-red-600 font-semibold bg-red-50/60' : 'text-slate-700'}">${formatted}</td>`;
+          }
+          tr.innerHTML = rowHTML;
+          frag.appendChild(tr);
+        }
+        tbody.innerHTML = '';
+        tbody.appendChild(frag);
+      }
+
+      // =========================================================================
+      // 9. EXPORT CSV & DOWNLOAD CHART PNG
+      // =========================================================================
+      function exportCSV() {
+        if (!lastSolution) return;
+        const sol = lastSolution;
+        const lines = [];
+
+        // Header row
+        const header = [`Time (${sol.params.timeUnit})`];
+        for (let j = 0; j < sol.J; j++) {
+          header.push(`x${j} (${sol.xCoords[j]} m)`);
+        }
+        lines.push(header.join(','));
+
+        // Data rows (full precision)
+        for (let k = 0; k <= sol.Nt; k++) {
+          const row = [sol.times[k]];
+          for (let j = 0; j < sol.J; j++) {
+            row.push(Number.isFinite(sol.Q[k][j]) ? sol.Q[k][j] : 'NaN');
+          }
+          lines.push(row.join(','));
+        }
+
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kinematic_wave_${sol.params.scheme}_${sol.J}sections.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function downloadChartPNG() {
+        if (!chartInstance) return;
+        // Draw white background behind transparent canvas before export
+        const canvas = document.getElementById('hydrographChart');
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = canvas.width;
+        tempCanvas.height = canvas.height;
+        const tCtx = tempCanvas.getContext('2d');
+        tCtx.fillStyle = '#ffffff';
+        tCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+        tCtx.drawImage(canvas, 0, 0);
+
+        const a = document.createElement('a');
+        a.href = tempCanvas.toDataURL('image/png', 1.0);
+        a.download = `kinematic_wave_hydrograph_${lastSolution ? lastSolution.params.scheme : 'chart'}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      // =========================================================================
+      // 10. ORCHESTRATION & EVENT LISTENERS
+      // =========================================================================
+      function runSolver() {
+        try {
+          const params = validateAllInputs();
+          if (!params) return;
+          const sol = solveKinematicWave(params);
+          lastSolution = sol;
+          renderAlerts(sol);
+          renderKPIs(sol);
+          renderChart(sol);
+          renderResultsTable(sol);
+        } catch (err) {
+          console.error('Solver error:', err);
+        }
+      }
+
+      function loadExample() {
+        setTimeUnit('min');
+        document.getElementById('inputDx').value = '900';
+        document.getElementById('inputDt').value = '3';
+        document.getElementById('inputRuntime').value = '120';
+        document.getElementById('inputQ0').value = '57';
+        document.getElementById('inputB').value = '60';
+        document.getElementById('inputL').value = '7200';
+        document.getElementById('inputS0').value = '0.01';
+        document.getElementById('inputN').value = '0.035';
+        paramIds.forEach(id => setFieldError(id, null));
+        populateBCTable(DEFAULT_BC);
+        clearBCError();
+        runSolver();
+      }
+
+      // Wire up UI controls
+      schemeSelect.addEventListener('change', () => {
+        updateFormulaDisplay();
+        runSolver();
+      });
+      unitMinBtn.addEventListener('click', () => setTimeUnit('min'));
+      unitSecBtn.addEventListener('click', () => setTimeUnit('sec'));
+      document.getElementById('btnSolve').addEventListener('click', runSolver);
+      document.getElementById('btnLoadExample').addEventListener('click', loadExample);
+      document.getElementById('btnClearBC').addEventListener('click', () => {
+        populateBCTable([]);
+        clearBCError();
+      });
+      document.getElementById('btnExportCSV').addEventListener('click', exportCSV);
+      document.getElementById('btnDownloadPNG').addEventListener('click', downloadChartPNG);
+      precisionSelect.addEventListener('change', () => {
+        if (lastSolution) renderResultsTable(lastSolution);
+      });
+
+      // Clear individual field errors on edit
+      paramIds.forEach(id => {
+        document.getElementById(id).addEventListener('input', () => setFieldError(id, null));
+      });
+
+      // Initialize on page load
+      window.addEventListener('DOMContentLoaded', () => {
+        updateFormulaDisplay();
+        populateBCTable(DEFAULT_BC);
+        runSolver();
+      });
+    })();
+  </script>
+</body>
+</html>
