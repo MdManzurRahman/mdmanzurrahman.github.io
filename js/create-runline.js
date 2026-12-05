@@ -9,6 +9,7 @@ var drawnPolyline = null
 var vertexMarkers = []
 var isDrawing = false
 var transectLinesJson = null
+var polylineJson = null
 var transectLabelsLayer = L.layerGroup()
 var labelsVisible = true
 
@@ -17,6 +18,21 @@ var vertexIcon = L.divIcon({
 	iconSize: [14, 14],
 	iconAnchor: [7, 7]
 });
+
+function updatePolylineGeoJSON(layer) {
+	if (!layer) {
+		polylineJson = null;
+		$('#downloadPolyline').prop('disabled', true);
+		return;
+	}
+	var feature = layer.toGeoJSON();
+	feature.properties = { name: "polyline" };
+	polylineJson = {
+		"type": "FeatureCollection",
+		"features": [feature]
+	};
+	$('#downloadPolyline').removeAttr('disabled');
+}
 
 function clearDrawnPolyline() {
 	isDrawing = false;
@@ -33,6 +49,7 @@ function clearDrawnPolyline() {
 	});
 	vertexMarkers = [];
 	drawnCoords = [];
+	updatePolylineGeoJSON(null);
 }
 
 function addVertexPoint(latlng) {
@@ -61,10 +78,16 @@ function addVertexPoint(latlng) {
 		drawnCoords[idx] = [newPos.lat, newPos.lng];
 		if (drawnPolyline) {
 			drawnPolyline.setLatLngs(drawnCoords);
+			if (drawnCoords.length >= 2) {
+				updatePolylineGeoJSON(drawnPolyline);
+			}
 		}
 	});
 
 	vertexMarkers.push(marker);
+	if (drawnCoords.length >= 2) {
+		updatePolylineGeoJSON(drawnPolyline);
+	}
 	$("#drawStatus").text("Points placed: " + drawnCoords.length + ". Drag any point to adjust, or click End Drawing.");
 }
 
@@ -83,6 +106,8 @@ function generateTransectsFromCoords(lineCoords, existingLayer) {
 	vertexMarkers = [];
 
 	var l = existingLayer ? existingLayer : L.polyline(lineCoords).addTo(map);
+	updatePolylineGeoJSON(l);
+
 	var jsonLine = l.toGeoJSON();
 	var length = turf.lineDistance(jsonLine, 'kilometers');
 
@@ -192,6 +217,7 @@ function generateTransectsFromCoords(lineCoords, existingLayer) {
 
 	$('#downloadCSV').removeAttr('disabled');
 	$('#downloadTransects').removeAttr('disabled');
+	$('#downloadPolyline').removeAttr('disabled');
 	$('#upload').prop('disabled', true);
 	$('#startDrawBtn').prop('disabled', true);
 	$('#clearDrawBtn').prop('disabled', true);
@@ -237,6 +263,7 @@ $(function () {
 		$("#sidePanelWrapper").removeClass("collapsed");
 
 		if (drawnCoords.length >= 2) {
+			updatePolylineGeoJSON(drawnPolyline);
 			$("#drawStatus").text("Polyline ready (" + drawnCoords.length + " points). Drag points to fine-tune or click Compute.");
 		} else {
 			$("#drawStatus").text("Need at least 2 points. Click Draw Polyline to try again.");
@@ -311,12 +338,12 @@ function downloadFile(content, filename, mimeType) {
 	document.body.removeChild(download_link);
 }
 
-function geoJSONToKML(geojson) {
+function geoJSONToKML(geojson, docName) {
 	var kmlParts = [
 		'<?xml version="1.0" encoding="UTF-8"?>',
 		'<kml xmlns="http://www.opengis.net/kml/2.2">',
 		'<Document>',
-		'<name>Transects</name>'
+		'<name>' + (docName || 'Export') + '</name>'
 	];
 
 	geojson.features.forEach(function (feature) {
@@ -365,6 +392,7 @@ $( "#downloadCSV" ).click(function(){
 	htmlToCSV(html, "runline.csv");
 });
 
+// Transects Downloads
 $("#downloadGeoJSON").click(function(e){
 	e.preventDefault();
 	if (!transectLinesJson || !transectLinesJson.features.length) return;
@@ -374,7 +402,7 @@ $("#downloadGeoJSON").click(function(e){
 $("#downloadKML").click(function(e){
 	e.preventDefault();
 	if (!transectLinesJson || !transectLinesJson.features.length) return;
-	var kml = geoJSONToKML(transectLinesJson);
+	var kml = geoJSONToKML(transectLinesJson, "Transects");
 	downloadFile(kml, "transects.kml", "application/vnd.google-earth.kml+xml");
 });
 
@@ -388,6 +416,32 @@ $("#downloadShapefile").click(function(e){
 		}
 	};
 	shpwrite.download(transectLinesJson, options);
+});
+
+// Polyline Downloads
+$("#downloadPolylineGeoJSON").click(function(e){
+	e.preventDefault();
+	if (!polylineJson || !polylineJson.features.length) return;
+	downloadFile(JSON.stringify(polylineJson, null, 2), "polyline.geojson", "application/geo+json");
+});
+
+$("#downloadPolylineKML").click(function(e){
+	e.preventDefault();
+	if (!polylineJson || !polylineJson.features.length) return;
+	var kml = geoJSONToKML(polylineJson, "Polyline");
+	downloadFile(kml, "polyline.kml", "application/vnd.google-earth.kml+xml");
+});
+
+$("#downloadPolylineShapefile").click(function(e){
+	e.preventDefault();
+	if (!polylineJson || !polylineJson.features.length) return;
+	var options = {
+		folder: 'polyline',
+		types: {
+			line: 'polyline'
+		}
+	};
+	shpwrite.download(polylineJson, options);
 });
 
 

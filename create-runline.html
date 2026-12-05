@@ -216,14 +216,12 @@
 		<div id="sidePanelWrapper" class="side-panel-wrapper">
 			<div id="sidePanel" class="side-panel">
 				<div class="side-panel-content">
-					<h5 class="text-center mb-2">Transects Generation Tool</h5>
-					<p class="small mb-2">
-						<b><u>Instruction</u></b><br />
-						Upload a KML polyline or draw one directly on the map. Remember the drawing direction since it determines the transect side (e.g., Left transects are drawn perpendicular on the left side of the drawing direction). Input the <b>Transect Interval</b> and <b>Transect Length</b> in meters, select the side and projection, then click <b>Compute</b>.
-					</p>
-					<p class="small text-center mb-3">
-						Written By: <b><u><a href="https://mdmanzurrahman.github.io">Md Manzur Rahman</a></u></b>, Sub-Divisional Engineer (Civil), Central GIS Directorate, Bangladesh Water Development Board
-					</p>
+					<div class="d-flex align-items-center justify-content-between mb-3">
+						<h5 class="mb-0">Transects Generation Tool</h5>
+						<button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#infoModal" title="Instructions & Info" aria-label="Instructions & Info">
+							<i class="bi bi-info-circle"></i>
+						</button>
+					</div>
 
 					<div class="mb-2">
 						<label class="form-label mb-1">Input Method:</label>
@@ -295,6 +293,17 @@
 							</ul>
 						</div>
 
+						<div class="dropdown">
+							<button class="btn btn-info btn-sm dropdown-toggle w-100 text-white" type="button" id="downloadPolyline" data-bs-toggle="dropdown" aria-expanded="false" disabled>
+								Download Polyline
+							</button>
+							<ul class="dropdown-menu w-100" aria-labelledby="downloadPolyline">
+								<li><a class="dropdown-item" href="#" id="downloadPolylineGeoJSON">GeoJSON (.geojson)</a></li>
+								<li><a class="dropdown-item" href="#" id="downloadPolylineKML">KML (.kml)</a></li>
+								<li><a class="dropdown-item" href="#" id="downloadPolylineShapefile">Shapefile (.zip)</a></li>
+							</ul>
+						</div>
+
 						<input type="button" id="btnReset" class="btn btn-danger btn-sm" value="Reset" />
 					</div>
 				</div>
@@ -314,6 +323,30 @@
 			<div id="bottomPanel" class="bottom-panel">
 				<div id="dvTable">
 					<p class="text-muted text-center small mb-0">No transect data computed yet.</p>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Instruction & Info Modal -->
+	<div class="modal fade" id="infoModal" tabindex="-1" aria-labelledby="infoModalLabel" aria-hidden="true">
+		<div class="modal-dialog modal-dialog-centered">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h6 class="modal-title" id="infoModalLabel">Transects Generation Tool — Info</h6>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+				</div>
+				<div class="modal-body">
+					<p class="small mb-2">
+						<b><u>Instruction</u></b><br />
+						Upload a KML polyline or draw one directly on the map. Remember the drawing direction since it determines the transect side (e.g., Left transects are drawn perpendicular on the left side of the drawing direction). Input the <b>Transect Interval</b> and <b>Transect Length</b> in meters, select the side and projection, then click <b>Compute</b>.
+					</p>
+					<p class="small text-center mb-3">
+						Written By: <b><u><a href="https://mdmanzurrahman.github.io">Md Manzur Rahman</a></u></b>, Sub-Divisional Engineer (Civil), Central GIS Directorate, Bangladesh Water Development Board
+					</p>
+				</div>
+				<div class="modal-footer py-1">
+					<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
 				</div>
 			</div>
 		</div>
