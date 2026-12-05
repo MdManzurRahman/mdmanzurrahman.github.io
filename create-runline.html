@@ -36,6 +36,7 @@
 			position: relative;
 			width: 100%;
 			height: 100vh;
+			overflow: hidden;
 		}
 		.side-panel-wrapper {
 			position: absolute;
@@ -93,6 +94,66 @@
 		}
 		.side-panel-wrapper.collapsed .side-panel-toggle i {
 			transform: rotate(180deg);
+		}
+
+		/* Collapsible Bottom Panel */
+		.bottom-panel-wrapper {
+			position: absolute;
+			bottom: 0;
+			left: 50%;
+			transform: translateX(-50%);
+			z-index: 1001;
+			width: min(900px, 94vw);
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			pointer-events: none;
+		}
+		.bottom-panel-toggle {
+			pointer-events: auto;
+			border: none;
+			background: rgba(255, 255, 255, 0.95);
+			padding: 4px 16px;
+			border-radius: 6px 6px 0 0;
+			box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.2);
+			cursor: pointer;
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 0.85rem;
+			font-weight: 600;
+			color: #333;
+			transition: background-color 0.2s ease;
+		}
+		.bottom-panel-toggle:hover {
+			background: #f0f0f0;
+		}
+		.bottom-panel-toggle i {
+			transition: transform 0.35s ease;
+		}
+		.bottom-panel-wrapper.collapsed .bottom-panel-toggle i {
+			transform: rotate(180deg);
+		}
+		.bottom-panel {
+			pointer-events: auto;
+			width: 100%;
+			max-height: 40vh;
+			overflow-y: auto;
+			overflow-x: auto;
+			background: rgba(255, 255, 255, 0.96);
+			border-radius: 6px 6px 0 0;
+			box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.25);
+			transition: max-height 0.35s ease, opacity 0.3s ease, padding 0.35s ease;
+			padding: 10px 12px;
+			box-sizing: border-box;
+		}
+		.bottom-panel-wrapper.collapsed .bottom-panel {
+			max-height: 0;
+			opacity: 0;
+			padding-top: 0;
+			padding-bottom: 0;
+			pointer-events: none;
+			box-shadow: none;
 		}
     </style>
 </head>
@@ -190,9 +251,20 @@
 				<i class="bi bi-chevron-left"></i>
 			</button>
 		</div>
-	</div>
 
-	<div id="dvTable"></div>
+		<!-- Collapsible Bottom Table Panel -->
+		<div id="bottomPanelWrapper" class="bottom-panel-wrapper collapsed">
+			<button type="button" id="toggleBottomPanelBtn" class="bottom-panel-toggle" title="Toggle Transect Table" aria-label="Toggle Transect Table">
+				<i class="bi bi-chevron-down"></i>
+				<span>Transect Table</span>
+			</button>
+			<div id="bottomPanel" class="bottom-panel">
+				<div id="dvTable">
+					<p class="text-muted text-center small mb-0">No transect data computed yet.</p>
+				</div>
+			</div>
+		</div>
+	</div>
 
     <!-- Bootstrap Bundle with Popper -->
     <script
@@ -211,14 +283,23 @@
 	<script src="js/bangladesh-projections.js"></script>
 	<script src="js/create-runline.js"></script>
 	<script>
-		// Prevent map drag/zoom when interacting with the side panel or toggle bar
+		// Prevent map drag/zoom when interacting with the side panel or bottom panel
 		var sidePanelWrapper = document.getElementById('sidePanelWrapper');
 		L.DomEvent.disableClickPropagation(sidePanelWrapper);
 		L.DomEvent.disableScrollPropagation(sidePanelWrapper);
 
+		var bottomPanelWrapper = document.getElementById('bottomPanelWrapper');
+		L.DomEvent.disableClickPropagation(bottomPanelWrapper);
+		L.DomEvent.disableScrollPropagation(bottomPanelWrapper);
+
 		// Toggle side panel open/closed
 		document.getElementById('togglePanelBtn').addEventListener('click', function () {
 			sidePanelWrapper.classList.toggle('collapsed');
+		});
+
+		// Toggle bottom table panel open/closed
+		document.getElementById('toggleBottomPanelBtn').addEventListener('click', function () {
+			bottomPanelWrapper.classList.toggle('collapsed');
 		});
 	</script>
 </body>
