@@ -1,0 +1,2824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1D Saint-Venant Fully Dynamic Wave Solver</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- jsPDF for Complete A4 Textbook PDF Report Generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            ocean: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              200: '#bae0fd',
+              500: '#0284c7',
+              600: '#0369a1',
+              700: '#075985',
+              800: '#0c4a6e',
+              900: '#082f49',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .custom-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .sticky-corner { position: sticky; top: 0; left: 0; z-index: 30; }
+    .sticky-header { position: sticky; top: 0; z-index: 20; }
+    .sticky-col { position: sticky; left: 0; z-index: 10; }
+    .cs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 0.875rem;
+    }
+    .peak-card-active {
+      border-color: #dc2626 !important;
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18), 0 4px 12px rgba(220, 38, 38, 0.08);
+    }
+    @media print {
+      header, .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      section { break-inside: avoid; box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-40">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-ocean-700 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 7c2-3 4-3 6 0s4 3 6 0 4-3 6 0" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+            1D Saint-Venant Fully Dynamic Wave Solver
+          </h1>
+          <p class="text-xs text-slate-500">
+            Preissmann 4-Point Box &bull; Abbott&ndash;Ionescu 6-Point Staggered &bull; Lax&ndash;Friedrichs &bull; MUSCL&ndash;HLL 2nd-Order TVD FVM
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+          J+1 Nodes &bull; N+1 Time Levels
+        </span>
+        <button id="btnLoadExample" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-ocean-50 text-ocean-800 border border-ocean-200 hover:bg-ocean-100 transition">
+          Reset Default (7.2 km)
+        </button>
+        <button id="btnPrintReport" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 transition">
+          Print / PDF Report
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 space-y-6">
+
+    <!-- Status / Message Banner (no alert()) -->
+    <div id="statusBanner" class="hidden rounded-xl border px-4 py-2.5 text-xs font-medium"></div>
+
+    <!-- TOP SECTION: Setup Sidebar + KPIs & Hydrographs -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT SIDEBAR: Channel, Solver & Upstream BC -->
+      <aside class="lg:col-span-4 space-y-5 no-print">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between">
+            <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Solver &amp; Channel Parameters</h2>
+            <span class="text-[11px] font-mono text-slate-500">SI Units</span>
+          </div>
+
+          <div class="p-4 space-y-3.5">
+            <!-- Solver Selector -->
+            <div>
+              <label for="schemeSelect" class="block text-xs font-semibold text-slate-700 mb-1">Numerical Scheme</label>
+              <select id="schemeSelect"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-ocean-500">
+                <option value="preissmann" selected>Preissmann 4-Point Implicit Box (&theta;)</option>
+                <option value="abbott_ionescu">Abbott&ndash;Ionescu 6-Point Staggered Implicit (&theta;)</option>
+                <option value="lax_friedrichs">Lax&ndash;Friedrichs Explicit (CFL &le; 0.9)</option>
+                <option value="muscl_hll">MUSCL&ndash;HLL 2nd-Order TVD FVM (SSP-RK2)</option>
+              </select>
+            </div>
+
+            <!-- Downstream BC -->
+            <div>
+              <label for="downstreamBcSelect" class="block text-xs font-semibold text-slate-700 mb-1">
+                Downstream Boundary Condition (x<sub>J</sub> = L)
+              </label>
+              <select id="downstreamBcSelect"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-ocean-500">
+                <option value="normal_depth" selected>Normal Depth Rating Curve at x_J = L</option>
+                <option value="zero_grad">Zero-Gradient Outflow (&part;Q/&part;x|_J = 0 &rArr; Q_J = Q_{J-1})</option>
+                <option value="fixed_h">Fixed Depth (h_J = h&sup0;)</option>
+              </select>
+            </div>
+
+            <!-- Numeric Inputs Grid -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="inputL" class="block text-[11px] font-semibold text-slate-600 mb-1">Channel Length, L (m)</label>
+                <input id="inputL" type="number" step="100" value="7200"
+                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:ring-2 focus:ring-ocean-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="inputDx" class="block text-[11px] font-semibold text-slate-600 mb-1">Spatial Step, &Delta;x (m)</label>
+                <input id="inputDx" type="number" step="50" value="900"
+                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:ring-2 focus:ring-ocean-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="inputDt" class="block text-[11px] font-semibold text-slate-600 mb-1">Time Step, &Delta;t (min)</label>
+                <input id="inputDt" type="number" step="0.5" value="2"
+                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:ring-2 focus:ring-ocean-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="inputDuration" class="block text-[11px] font-semibold text-slate-600 mb-1">Total Duration (min)</label>
+                <input id="inputDuration" type="number" step="10" value="180"
+                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:ring-2 focus:ring-ocean-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="inputWidth" class="block text-[11px] font-semibold text-slate-600 mb-1">Bed / Top Width, T (m)</label>
+                <input id="inputWidth" type="number" step="1" value="60"
+                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:ring-2 focus:ring-ocean-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="inputSideSlope" class="block text-[11px] font-semibold text-slate-600 mb-1">Side Slope, z (H:1V)</label>
+                <input id="inputSideSlope" type="number" step="0.5" min="0" value="0"
+                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:ring-2 focus:ring-ocean-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="inputN" class="block text-[11px] font-semibold text-slate-600 mb-1">Manning's n</label>
+                <input id="inputN" type="number" step="0.001" value="0.035"
+                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:ring-2 focus:ring-ocean-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="inputS0" class="block text-[11px] font-semibold text-slate-600 mb-1">Bed Slope, S<sub>0</sub> (m/m)</label>
+                <input id="inputS0" type="number" step="0.0001" value="0.001"
+                  class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:ring-2 focus:ring-ocean-500 focus:outline-none" />
+              </div>
+              <div class="col-span-2 flex items-center justify-between bg-indigo-50/70 border border-indigo-200/80 rounded-lg px-3 py-2">
+                <div>
+                  <label for="inputTheta" class="text-xs font-semibold text-indigo-950">Time Weight, &theta; &isin; [0.5, 1.0]</label>
+                  <p class="text-[10px] text-indigo-700">Used by Preissmann &amp; Abbott&ndash;Ionescu implicit schemes</p>
+                </div>
+                <input id="inputTheta" type="number" min="0.5" max="1.0" step="0.05" value="0.55"
+                  class="w-20 rounded-lg border border-indigo-300 bg-white px-2 py-1 text-sm font-mono font-bold text-right text-indigo-900" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Upstream Inflow Hydrograph Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between">
+            <div>
+              <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Upstream Hydrograph (x<sub>0</sub> = 0)</h2>
+              <p class="text-[11px] text-slate-500">Editable Time (min) &amp; Inflow Q<sub>0</sub> (m&sup3;/s)</p>
+            </div>
+            <button id="btnAddBcRow" type="button"
+              class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-ocean-50 text-ocean-800 border border-ocean-200 hover:bg-ocean-100 transition">
+              + Add Row
+            </button>
+          </div>
+          <div class="p-4">
+            <div class="max-h-56 overflow-y-auto custom-scroll border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse text-xs font-mono tabular-nums">
+                <thead class="bg-slate-100 text-slate-700 sticky top-0 z-10">
+                  <tr>
+                    <th class="py-2 px-3 border-b border-r border-slate-200">Time (min)</th>
+                    <th class="py-2 px-3 border-b border-r border-slate-200">Inflow Q<sub>0</sub> (m&sup3;/s)</th>
+                    <th class="py-2 px-2 border-b border-slate-200 w-9 text-center">Del</th>
+                  </tr>
+                </thead>
+                <tbody id="bcTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+              </table>
+            </div>
+
+            <button id="btnSolve" type="button"
+              class="mt-4 w-full py-2.5 px-4 rounded-xl bg-ocean-700 hover:bg-ocean-800 active:scale-[0.99] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Run Simulation
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT COLUMN: KPIs & Hydrograph/Stage Plots -->
+      <div class="lg:col-span-8 space-y-5 min-w-0">
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Grid ((J+1) &times; (N+1))</div>
+            <div id="kpiGrid" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiGridSub" class="text-[11px] text-slate-400 mt-0.5">J=--, N=--</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Peak Outflow Q<sub>peak</sub> (x<sub>J</sub>)</div>
+            <div id="kpiPeakQ" class="text-lg font-bold font-mono tabular-nums text-ocean-700 mt-1">--</div>
+            <div id="kpiPeakT" class="text-[11px] text-slate-400 mt-0.5">t = -- min</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Peak Attenuation</div>
+            <div id="kpiAtten" class="text-lg font-bold font-mono tabular-nums text-emerald-700 mt-1">--</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">vs. Inlet Q<sub>0,peak</sub></div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Max Depth h<sub>peak</sub></div>
+            <div id="kpiMaxH" class="text-lg font-bold font-mono tabular-nums text-crimson-700 text-red-700 mt-1">--</div>
+            <div id="kpiInitH" class="text-[11px] text-slate-400 mt-0.5">h<sub>0</sub> = -- m</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Max Froude Fr<sub>max</sub></div>
+            <div id="kpiMaxFr" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiRegime" class="text-[11px] text-slate-400 mt-0.5">Subcritical</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Max Courant Cr<sub>max</sub></div>
+            <div id="kpiMaxCr" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
+            <div id="kpiStab" class="text-[11px] text-slate-400 mt-0.5">Implicit</div>
+          </div>
+        </div>
+
+        <!-- Hydrograph & Stage Plots (Pure High-DPI Canvas) -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+              <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Discharge Hydrographs Q(t) [x<sub>0</sub> to x<sub>J</sub>]</h2>
+              <span class="text-[11px] font-mono text-slate-500">m&sup3;/s</span>
+            </div>
+            <div class="p-3">
+              <canvas id="chartQ" class="w-full h-[270px] block"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+              <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Water Depth Hydrographs h(t) [x<sub>0</sub> to x<sub>J</sub>]</h2>
+              <span class="text-[11px] font-mono text-slate-500">m</span>
+            </div>
+            <div class="p-3">
+              <canvas id="chartH" class="w-full h-[270px] block"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PRIMARY HIGHLIGHT: ANIMATED CROSS-SECTIONAL VIEW GRID (x0 to xJ)      -->
+    <!-- ===================================================================== -->
+    <section class="bg-white rounded-2xl border-2 border-ocean-200 shadow-md overflow-hidden">
+      <!-- Header & Inline Legend Bar -->
+      <div class="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-ocean-50/90 via-white to-slate-50 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+              Animated Cross-Sectional View Grid (x<sub>0</sub> to x<sub>J</sub>)
+            </h2>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-slate-900 border border-amber-300 shadow-xs">
+              Dashed: Initial h&#8320; &bull; Dotted: Section Peak h_peak
+            </span>
+          </div>
+          <!-- Crisp Inline Visual Legend -->
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-2 text-xs font-medium text-slate-700">
+            <span class="inline-flex items-center gap-2">
+              <span class="w-6 h-0.5 bg-[#0284c7] inline-block rounded"></span>
+              <span>Live Water Surface h(x<sub>j</sub>, t)</span>
+            </span>
+            <span class="inline-flex items-center gap-2">
+              <span class="w-6 h-0 border-t-2 border-dashed border-[#d97706] inline-block"></span>
+              <span class="font-semibold text-amber-800">Dashed: Initial h&#8320;</span>
+            </span>
+            <span class="inline-flex items-center gap-2">
+              <span class="w-6 h-0 border-t-2 border-dotted border-[#dc2626] inline-block"></span>
+              <span class="font-semibold text-red-700">Dotted: Section Peak h_peak</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Export Actions -->
+        <div class="flex items-center gap-2 flex-wrap no-print">
+          <button id="btnDownloadGridPng" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 shadow-xs transition">
+            Download Grid PNG
+          </button>
+          <button id="btnExportGridGif" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-ocean-700 hover:bg-ocean-800 disabled:opacity-60 text-white shadow-xs transition">
+            <span id="btnExportGifLabel">Export Grid Animation (GIF)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Synchronized Animation Transport & Reference Line Toggles -->
+      <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3 no-print">
+        <!-- Playback Buttons & Scrubber -->
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 flex-1 min-w-0">
+          <div class="inline-flex items-center gap-1.5 shrink-0">
+            <button id="btnPlayPause" type="button"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-ocean-700 hover:bg-ocean-800 text-white shadow-xs min-w-[78px] transition">
+              Pause
+            </button>
+            <button id="btnResetAnim" type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
+              Reset
+            </button>
+            <button id="btnStepBack" type="button" title="Step Back (-1)"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
+              -1
+            </button>
+            <button id="btnStepFwd" type="button" title="Step Forward (+1)"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
+              +1
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2.5 flex-1 min-w-[200px]">
+            <input id="timeScrubber" type="range" min="0" max="90" step="1" value="0"
+              class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-ocean-700" />
+            <span id="timeReadout" class="text-xs font-mono font-bold tabular-nums text-ocean-900 bg-ocean-50 border border-ocean-200 px-2.5 py-1 rounded-md whitespace-nowrap">
+              n=0 | 0.0 min (0 s)
+            </span>
+          </div>
+        </div>
+
+        <!-- Speed & Visual Checkboxes -->
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+          <div class="inline-flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs">
+            <span class="font-semibold text-slate-600">Speed:</span>
+            <select id="speedSelect" class="font-mono font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1x</option>
+              <option value="2">2x</option>
+              <option value="4">4x</option>
+            </select>
+          </div>
+
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 cursor-pointer select-none">
+            <input id="chkShowH0" type="checkbox" checked class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Show h&#8320; (Dashed)
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 cursor-pointer select-none">
+            <input id="chkShowHpeak" type="checkbox" checked class="rounded border-slate-300 text-red-600 focus:ring-red-500" />
+            Show h_peak (Dotted)
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+            <input id="chkUniformY" type="checkbox" checked class="rounded border-slate-300 text-ocean-700 focus:ring-ocean-500" />
+            Uniform Y-Axis Scale
+          </label>
+        </div>
+      </div>
+
+      <!-- Cross-Section Cards Grid -->
+      <div class="p-4 sm:p-5 bg-slate-50/50">
+        <div id="crossSectionsGrid" class="cs-grid"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SYNCHRONIZED LONGITUDINAL WAVE PROFILE ANIMATION                      -->
+    <!-- ===================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">
+            Synchronized Longitudinal Wave Profile Animation (x<sub>0</sub> to x<sub>J</sub>)
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">
+            Bed profile z<sub>bed</sub>(x) &bull; Dashed initial surface h&#8320;(x) &bull; Dotted peak envelope h_peak(x) &bull; Live animated surface h(x, t)
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5 bg-white border border-slate-300 rounded-lg px-3 py-1.5 no-print">
+          <label for="exagSlider" class="text-xs font-semibold text-slate-600">Vertical Exaggeration:</label>
+          <input id="exagSlider" type="range" min="1" max="100" step="1" value="10"
+            class="w-28 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-ocean-700" />
+          <span id="exagReadout" class="text-xs font-mono font-bold tabular-nums text-ocean-800 w-10 text-right">10x</span>
+        </div>
+      </div>
+      <div class="p-4">
+        <canvas id="longitudinalCanvas" class="w-full h-[340px] block rounded-lg border border-slate-100 bg-white"></canvas>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SPACE-TIME GRIDDED DISCRETIZATION DIAGRAM                             -->
+    <!-- ===================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">
+            Space-Time Gridded Discretization Diagram
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">
+            Standardized Indexing: J+1 nodes / J intervals in space (j = 0..J) &bull; N+1 nodes / N intervals in time (n = 0..N)
+          </p>
+        </div>
+        <button id="btnDownloadDiscretizationPng" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-ocean-700 hover:bg-ocean-800 text-white shadow-xs transition no-print">
+          Download PNG
+        </button>
+      </div>
+      <div class="p-4 overflow-x-auto custom-scroll">
+        <canvas id="discretizationCanvas" class="block mx-auto"></canvas>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- COMPUTED DISCHARGE & DEPTH TABLE (x0 to xJ)                           -->
+    <!-- ===================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">
+            Computed Discharge &amp; Depth Table (x<sub>0</sub> to x<sub>J</sub>)
+          </h2>
+          <p id="tableMeta" class="text-[11px] text-slate-500 mt-0.5">--</p>
+        </div>
+        <div class="flex items-center gap-2 no-print">
+          <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-xs font-semibold">
+            <button id="btnTabQ" type="button" class="px-2.5 py-1 rounded-md bg-white text-ocean-800 shadow-xs">Q (m&sup3;/s)</button>
+            <button id="btnTabH" type="button" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">h (m)</button>
+          </div>
+          <button id="btnExportCsv" type="button"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">
+            Export CSV
+          </button>
+        </div>
+      </div>
+      <div class="max-h-[420px] overflow-auto custom-scroll">
+        <table class="w-full text-right border-collapse font-mono tabular-nums text-xs">
+          <thead id="resultsThead"></thead>
+          <tbody id="resultsTbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- EXPORT COMPLETE TEXTBOOK PDF REPORT (A4 PORTRAIT)                     -->
+    <!-- ===================================================================== -->
+    <section class="bg-gradient-to-br from-slate-900 via-ocean-900 to-slate-900 rounded-2xl border border-slate-700 shadow-lg overflow-hidden text-white no-print">
+      <div class="p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="space-y-3 max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-ocean-500/20 border border-ocean-200/30 text-[11px] font-semibold text-ocean-100 uppercase tracking-wider">
+            Publication-Ready A4 Engineering Report
+          </div>
+          <h2 class="text-lg sm:text-xl font-extrabold tracking-tight">
+            Export Complete Textbook PDF Report (A4 Portrait)
+          </h2>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Generates a formatted multi-page A4 textbook PDF containing Input Parameters &amp; KPIs, Governing 1D Saint-Venant PDEs &amp; Active Scheme Worked Discretization, Space-Time Gridded Discretization Diagram (J+1 / N+1), Q(t) &amp; h(t) Hydrographs, Longitudinal Profile &amp; Cross-Sectional View Grid (x<sub>0</sub> to x<sub>J</sub> with Dashed h&#8320; &amp; Dotted h_peak), and Paginated Computed Q &amp; h Tables.
+          </p>
+
+          <!-- Optional Section Toggles -->
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-slate-200">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chkPdfFormulas" type="checkbox" checked class="rounded border-slate-500 text-ocean-500 focus:ring-ocean-400" />
+              <span>Include Worked Formulas &amp; Stencil</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chkPdfFigures" type="checkbox" checked class="rounded border-slate-500 text-ocean-500 focus:ring-ocean-400" />
+              <span>Include Discretization &amp; Hydrograph Figures</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chkPdfCrossSections" type="checkbox" checked class="rounded border-slate-500 text-ocean-500 focus:ring-ocean-400" />
+              <span>Include Longitudinal &amp; Cross-Section Grid</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chkPdfTables" type="checkbox" checked class="rounded border-slate-500 text-ocean-500 focus:ring-ocean-400" />
+              <span>Include Paginated Q &amp; h Tables</span>
+            </label>
+          </div>
+
+          <p id="pdfStatus" class="text-xs font-mono text-amber-300 hidden pt-1"></p>
+        </div>
+
+        <div class="flex flex-col items-stretch sm:items-end gap-2 shrink-0">
+          <button id="btnExportPdf" type="button"
+            class="inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-white hover:bg-ocean-50 active:scale-[0.99] disabled:opacity-60 disabled:cursor-wait text-slate-900 font-bold text-sm shadow-lg transition min-w-[280px]">
+            <svg class="w-5 h-5 text-red-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-6 4h4" />
+            </svg>
+            <span id="btnExportPdfLabel">Export Complete Textbook PDF Report (A4 Portrait)</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 text-center text-xs text-slate-400">
+    1D Saint-Venant Fully Dynamic Wave Solver &bull; Standardized J+1 / N+1 Indexing &bull; Pure HTML5 Canvas &amp; Vanilla JS
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const G = 9.81;
+
+      const DEFAULT_BC = [
+        { t: 0, q: 57 },
+        { t: 15, q: 57 },
+        { t: 30, q: 85 },
+        { t: 45, q: 118 },
+        { t: 60, q: 150 },
+        { t: 75, q: 170 },
+        { t: 90, q: 148 },
+        { t: 105, q: 115 },
+        { t: 120, q: 82 },
+        { t: 135, q: 62 },
+        { t: 150, q: 57 },
+        { t: 180, q: 57 }
+      ];
+
+      const PALETTE = [
+        '#0369a1', '#0284c7', '#0891b2', '#0d9488', '#059669',
+        '#16a34a', '#65a30d', '#ca8a04', '#d97706', '#ea580c',
+        '#dc2626', '#9333ea', '#4f46e5'
+      ];
+
+      // Global State
+      let sol = null;
+      let isPlaying = true;
+      let currentFrame = 0; // integer or float frame index in [0, N]
+      let speedMult = 1.0;
+      let verticalExag = 10;
+      let showH0 = true;
+      let showHpeak = true;
+      let uniformY = true;
+      let tableMode = 'Q';
+      let rafId = null;
+      let lastTs = null;
+      let csCards = [];
+
+      // DOM Elements
+      const $ = function (id) { return document.getElementById(id); };
+      const els = {
+        statusBanner: $('statusBanner'),
+        schemeSelect: $('schemeSelect'),
+        downstreamBcSelect: $('downstreamBcSelect'),
+        inputL: $('inputL'),
+        inputDx: $('inputDx'),
+        inputDt: $('inputDt'),
+        inputDuration: $('inputDuration'),
+        inputWidth: $('inputWidth'),
+        inputSideSlope: $('inputSideSlope'),
+        inputN: $('inputN'),
+        inputS0: $('inputS0'),
+        inputTheta: $('inputTheta'),
+        bcTableBody: $('bcTableBody'),
+        btnAddBcRow: $('btnAddBcRow'),
+        btnSolve: $('btnSolve'),
+        btnLoadExample: $('btnLoadExample'),
+        btnPrintReport: $('btnPrintReport'),
+
+        kpiGrid: $('kpiGrid'),
+        kpiGridSub: $('kpiGridSub'),
+        kpiPeakQ: $('kpiPeakQ'),
+        kpiPeakT: $('kpiPeakT'),
+        kpiAtten: $('kpiAtten'),
+        kpiMaxH: $('kpiMaxH'),
+        kpiInitH: $('kpiInitH'),
+        kpiMaxFr: $('kpiMaxFr'),
+        kpiRegime: $('kpiRegime'),
+        kpiMaxCr: $('kpiMaxCr'),
+        kpiStab: $('kpiStab'),
+
+        chartQ: $('chartQ'),
+        chartH: $('chartH'),
+
+        btnPlayPause: $('btnPlayPause'),
+        btnResetAnim: $('btnResetAnim'),
+        btnStepBack: $('btnStepBack'),
+        btnStepFwd: $('btnStepFwd'),
+        timeScrubber: $('timeScrubber'),
+        timeReadout: $('timeReadout'),
+        speedSelect: $('speedSelect'),
+        chkShowH0: $('chkShowH0'),
+        chkShowHpeak: $('chkShowHpeak'),
+        chkUniformY: $('chkUniformY'),
+        crossSectionsGrid: $('crossSectionsGrid'),
+        btnDownloadGridPng: $('btnDownloadGridPng'),
+        btnExportGridGif: $('btnExportGridGif'),
+        btnExportGifLabel: $('btnExportGifLabel'),
+
+        exagSlider: $('exagSlider'),
+        exagReadout: $('exagReadout'),
+        longitudinalCanvas: $('longitudinalCanvas'),
+
+        discretizationCanvas: $('discretizationCanvas'),
+        btnDownloadDiscretizationPng: $('btnDownloadDiscretizationPng'),
+
+        tableMeta: $('tableMeta'),
+        btnTabQ: $('btnTabQ'),
+        btnTabH: $('btnTabH'),
+        btnExportCsv: $('btnExportCsv'),
+        resultsThead: $('resultsThead'),
+        resultsTbody: $('resultsTbody'),
+
+        chkPdfFormulas: $('chkPdfFormulas'),
+        chkPdfFigures: $('chkPdfFigures'),
+        chkPdfCrossSections: $('chkPdfCrossSections'),
+        chkPdfTables: $('chkPdfTables'),
+        btnExportPdf: $('btnExportPdf'),
+        btnExportPdfLabel: $('btnExportPdfLabel'),
+        pdfStatus: $('pdfStatus')
+      };
+
+      // =========================================================================
+      // 1. CHANNEL GEOMETRY HELPERS (Rectangular z=0 & Trapezoidal z>0)
+      // =========================================================================
+      function areaFromH(h, b, z) {
+        const hs = Math.max(1e-4, h);
+        return (b + z * hs) * hs;
+      }
+
+      function hFromArea(A, b, z) {
+        const As = Math.max(1e-4, A);
+        if (z <= 1e-9) return As / b;
+        return (-b + Math.sqrt(b * b + 4.0 * z * As)) / (2.0 * z);
+      }
+
+      function topWidthFromH(h, b, z) {
+        return b + 2.0 * z * Math.max(1e-4, h);
+      }
+
+      function wettedPerimeter(h, b, z) {
+        return b + 2.0 * Math.max(1e-4, h) * Math.sqrt(1.0 + z * z);
+      }
+
+      function conveyance(h, b, z, n) {
+        const A = areaFromH(h, b, z);
+        const P = wettedPerimeter(h, b, z);
+        const R = A / P;
+        return (1.0 / n) * A * Math.pow(R, 2 / 3);
+      }
+
+      function pressureForceI1(h, b, z) {
+        const hs = Math.max(1e-4, h);
+        return 0.5 * b * hs * hs + (1.0 / 3.0) * z * hs * hs * hs;
+      }
+
+      function normalDepth(Q, b, z, S0, n) {
+        const qSafe = Math.max(1e-4, Q);
+        const targetK = qSafe / Math.sqrt(Math.max(1e-9, S0));
+        let h = Math.pow((qSafe * n) / (b * Math.sqrt(S0)), 0.6);
+        for (let iter = 0; iter < 30; iter++) {
+          const K = conveyance(h, b, z, n);
+          const dh = 1e-5;
+          const dKdh = (conveyance(h + dh, b, z, n) - K) / dh;
+          const step = (K - targetK) / Math.max(1e-9, dKdh);
+          h = Math.max(1e-4, h - step);
+          if (Math.abs(step) < 1e-7) break;
+        }
+        return h;
+      }
+
+      // =========================================================================
+      // 2. STATUS BANNER & UPSTREAM BC TABLE
+      // =========================================================================
+      function showStatus(msg, type) {
+        if (!msg) {
+          els.statusBanner.classList.add('hidden');
+          return;
+        }
+        els.statusBanner.textContent = msg;
+        els.statusBanner.className = type === 'error'
+          ? 'rounded-xl border border-red-300 bg-red-50 text-red-900 px-4 py-2.5 text-xs font-medium'
+          : 'rounded-xl border border-sky-200 bg-sky-50 text-sky-900 px-4 py-2.5 text-xs font-medium';
+        els.statusBanner.classList.remove('hidden');
+      }
+
+      function createBcRow(tVal, qVal) {
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td class="p-0 border-r border-slate-200"><input type="number" step="1" class="bc-t w-full px-3 py-1.5 bg-transparent focus:bg-ocean-50 focus:outline-none" value="' + tVal + '" /></td>' +
+          '<td class="p-0 border-r border-slate-200"><input type="number" step="1" class="bc-q w-full px-3 py-1.5 bg-transparent focus:bg-ocean-50 focus:outline-none" value="' + qVal + '" /></td>' +
+          '<td class="p-1 text-center"><button type="button" class="bc-del text-slate-400 hover:text-red-600 font-bold px-1.5">&times;</button></td>';
+        tr.querySelector('.bc-del').addEventListener('click', function () {
+          if (els.bcTableBody.children.length > 2) tr.remove();
+        });
+        return tr;
+      }
+
+      function populateBcTable(rows) {
+        els.bcTableBody.innerHTML = '';
+        rows.forEach(function (r) { els.bcTableBody.appendChild(createBcRow(r.t, r.q)); });
+      }
+
+      function readBcTable() {
+        const rows = [];
+        Array.from(els.bcTableBody.querySelectorAll('tr')).forEach(function (tr) {
+          const t = parseFloat(tr.querySelector('.bc-t').value);
+          const q = parseFloat(tr.querySelector('.bc-q').value);
+          if (Number.isFinite(t) && Number.isFinite(q) && t >= 0 && q > 0) {
+            rows.push({ t: t, q: q });
+          }
+        });
+        rows.sort(function (a, b) { return a.t - b.t; });
+        return rows;
+      }
+
+      function interpBC(tMin, bcRows) {
+        if (tMin <= bcRows[0].t) return bcRows[0].q;
+        const last = bcRows[bcRows.length - 1];
+        if (tMin >= last.t) return last.q;
+        for (let i = 0; i < bcRows.length - 1; i++) {
+          if (tMin >= bcRows[i].t && tMin <= bcRows[i + 1].t) {
+            const f = (tMin - bcRows[i].t) / Math.max(1e-9, bcRows[i + 1].t - bcRows[i].t);
+            return bcRows[i].q + f * (bcRows[i + 1].q - bcRows[i].q);
+          }
+        }
+        return last.q;
+      }
+
+      // =========================================================================
+      // 3. LINEAR ALGEBRA & RIEMANN SOLVERS
+      // =========================================================================
+      function solveDense(A, b) {
+        const m = b.length;
+        const M = A.map(function (row, i) { return row.concat([b[i]]); });
+        for (let i = 0; i < m; i++) {
+          let maxR = i;
+          for (let k = i + 1; k < m; k++) {
+            if (Math.abs(M[k][i]) > Math.abs(M[maxR][i])) maxR = k;
+          }
+          const tmp = M[i]; M[i] = M[maxR]; M[maxR] = tmp;
+          const piv = M[i][i];
+          if (Math.abs(piv) < 1e-14) return new Array(m).fill(0);
+          for (let k = i + 1; k < m; k++) {
+            const f = M[k][i] / piv;
+            for (let j = i; j <= m; j++) M[k][j] -= f * M[i][j];
+          }
+        }
+        const x = new Array(m).fill(0);
+        for (let i = m - 1; i >= 0; i--) {
+          let s = M[i][m];
+          for (let j = i + 1; j < m; j++) s -= M[i][j] * x[j];
+          x[i] = s / M[i][i];
+        }
+        return x;
+      }
+
+      function solveTDMA(a, b, c, d) {
+        const m = b.length;
+        const cp = new Float64Array(m);
+        const dp = new Float64Array(m);
+        const x = new Array(m).fill(0);
+        cp[0] = c[0] / b[0];
+        dp[0] = d[0] / b[0];
+        for (let i = 1; i < m; i++) {
+          const denom = b[i] - a[i] * cp[i - 1];
+          cp[i] = i < m - 1 ? c[i] / denom : 0;
+          dp[i] = (d[i] - a[i] * dp[i - 1]) / denom;
+        }
+        x[m - 1] = dp[m - 1];
+        for (let i = m - 2; i >= 0; i--) {
+          x[i] = dp[i] - cp[i] * x[i + 1];
+        }
+        return x;
+      }
+
+      function minmod(a, b) {
+        if (a * b <= 0) return 0;
+        return Math.abs(a) < Math.abs(b) ? a : b;
+      }
+
+      function hllFlux(AL, QL, AR, QR, b, z) {
+        const hL = hFromArea(AL, b, z), hR = hFromArea(AR, b, z);
+        const TL = topWidthFromH(hL, b, z), TR = topWidthFromH(hR, b, z);
+        const uL = QL / Math.max(1e-4, AL), uR = QR / Math.max(1e-4, AR);
+        const cL = Math.sqrt(G * Math.max(1e-4, AL) / TL);
+        const cR = Math.sqrt(G * Math.max(1e-4, AR) / TR);
+        const SL = Math.min(uL - cL, uR - cR);
+        const SR = Math.max(uL + cL, uR + cR);
+
+        const F1L = QL, F2L = (QL * QL) / Math.max(1e-4, AL) + G * pressureForceI1(hL, b, z);
+        const F1R = QR, F2R = (QR * QR) / Math.max(1e-4, AR) + G * pressureForceI1(hR, b, z);
+
+        if (SL >= 0) return [F1L, F2L];
+        if (SR <= 0) return [F1R, F2R];
+        const denom = Math.max(1e-9, SR - SL);
+        return [
+          (SR * F1L - SL * F1R + SL * SR * (AR - AL)) / denom,
+          (SR * F2L - SL * F2R + SL * SR * (QR - QL)) / denom
+        ];
+      }
+
+      // =========================================================================
+      // 4. FOUR 1D SAINT-VENANT FULLY DYNAMIC SOLVERS
+      // =========================================================================
+      function runSimulation() {
+        const L = parseFloat(els.inputL.value);
+        const dx = parseFloat(els.inputDx.value);
+        const dtMin = parseFloat(els.inputDt.value);
+        const durationMin = parseFloat(els.inputDuration.value);
+        const b = parseFloat(els.inputWidth.value);
+        const z = Math.max(0, parseFloat(els.inputSideSlope.value) || 0);
+        const nManning = parseFloat(els.inputN.value);
+        const S0 = parseFloat(els.inputS0.value);
+        let theta = parseFloat(els.inputTheta.value);
+        const scheme = els.schemeSelect.value;
+        const downstreamBc = els.downstreamBcSelect.value;
+        const bcRows = readBcTable();
+
+        if (![L, dx, dtMin, durationMin, b, nManning, S0].every(function (v) { return Number.isFinite(v) && v > 0; })) {
+          showStatus('All channel and grid parameters must be positive numbers.', 'error');
+          return;
+        }
+        if (dx > L / 2) {
+          showStatus('Spatial step Δx must allow at least 2 intervals (J ≥ 2).', 'error');
+          return;
+        }
+        if (bcRows.length < 2) {
+          showStatus('Please provide at least 2 valid rows in the Upstream Hydrograph table.', 'error');
+          return;
+        }
+        if (!Number.isFinite(theta) || theta < 0.5 || theta > 1.0) {
+          theta = 0.55;
+          els.inputTheta.value = '0.55';
+        }
+
+        const J = Math.floor(L / dx + 1e-9);         // J spatial intervals
+        const totalX = J + 1;                        // J+1 nodes (0..J)
+        const N = Math.floor(durationMin / dtMin + 1e-9); // N time intervals
+        const totalT = N + 1;                        // N+1 time levels (0..N)
+        const dtSec = dtMin * 60.0;
+
+        const xCoords = [];
+        const bedElev = [];
+        for (let j = 0; j < totalX; j++) {
+          const x = j * dx;
+          xCoords.push(x);
+          bedElev.push(S0 * (L - x));
+        }
+
+        const timesMin = [];
+        for (let n = 0; n < totalT; n++) timesMin.push(n * dtMin);
+
+        const Q0 = bcRows[0].q;
+        const h0 = normalDepth(Q0, b, z, S0, nManning);
+
+        const Q = Array.from({ length: totalT }, function () { return new Array(totalX).fill(Q0); });
+        const H = Array.from({ length: totalT }, function () { return new Array(totalX).fill(h0); });
+
+        for (let n = 0; n < totalT; n++) {
+          Q[n][0] = interpBC(timesMin[n], bcRows);
+        }
+
+        let maxFr = 0;
+        let maxCr = 0;
+        let subStepNote = '';
+
+        // Helper for downstream BC in explicit schemes
+        function applyExplicitDS(hArr, qArr) {
+          if (downstreamBc === 'normal_depth') {
+            hArr[J] = Math.max(1e-3, hArr[J - 1]);
+            qArr[J] = conveyance(hArr[J], b, z, nManning) * Math.sqrt(S0);
+          } else if (downstreamBc === 'zero_grad') {
+            hArr[J] = hArr[J - 1];
+            qArr[J] = qArr[J - 1];
+          } else {
+            hArr[J] = h0;
+            qArr[J] = qArr[J - 1];
+          }
+        }
+
+        for (let n = 0; n < N; n++) {
+          const hOld = H[n].slice();
+          const qOld = Q[n].slice();
+          const qBCNew = Q[n + 1][0];
+
+          if (scheme === 'preissmann') {
+            // 1. Preissmann 4-Point Implicit Box (Newton-Raphson)
+            const hNew = hOld.slice();
+            const qNew = qOld.slice();
+            qNew[0] = qBCNew;
+            const M = 2 * totalX;
+
+            for (let iter = 0; iter < 5; iter++) {
+              const Jac = Array.from({ length: M }, function () { return new Array(M).fill(0); });
+              const Rhs = new Array(M).fill(0);
+
+              // Upstream BC: Q_0^{n+1} = qBCNew
+              Jac[0][1] = 1.0;
+              Rhs[0] = qBCNew - qNew[0];
+
+              for (let j = 0; j < J; j++) {
+                const rowC = 1 + 2 * j;
+                const rowM = 2 + 2 * j;
+                const hL = Math.max(1e-3, hNew[j]), hR = Math.max(1e-3, hNew[j + 1]);
+                const qL = qNew[j], qR = qNew[j + 1];
+                const hLo = Math.max(1e-3, hOld[j]), hRo = Math.max(1e-3, hOld[j + 1]);
+                const qLo = qOld[j], qRo = qOld[j + 1];
+
+                const AL = areaFromH(hL, b, z), AR = areaFromH(hR, b, z);
+                const ALo = areaFromH(hLo, b, z), ARo = areaFromH(hRo, b, z);
+                const TL = topWidthFromH(hL, b, z), TR = topWidthFromH(hR, b, z);
+
+                // Continuity
+                const resC = ((AL + AR) - (ALo + ARo)) / (2 * dtSec) +
+                  (theta * (qR - qL) + (1 - theta) * (qRo - qLo)) / dx;
+
+                Jac[rowC][2 * j] = TL / (2 * dtSec);
+                Jac[rowC][2 * (j + 1)] = TR / (2 * dtSec);
+                Jac[rowC][2 * j + 1] = -theta / dx;
+                Jac[rowC][2 * (j + 1) + 1] = theta / dx;
+                Rhs[rowC] = -resC;
+
+                // Momentum
+                const Aavg = 0.5 * (theta * (AL + AR) + (1 - theta) * (ALo + ARo));
+                const hAvg = hFromArea(Aavg, b, z);
+                const qAvg = 0.5 * (theta * (qL + qR) + (1 - theta) * (qLo + qRo));
+                const Kavg = conveyance(hAvg, b, z, nManning);
+                const Sf = (qAvg * Math.abs(qAvg)) / (Kavg * Kavg);
+
+                const convNew = (qR * qR / AR - qL * qL / AL) / dx;
+                const convOld = (qRo * qRo / ARo - qLo * qLo / ALo) / dx;
+                const presNew = (hR - hL) / dx;
+                const presOld = (hRo - hLo) / dx;
+
+                const resM = ((qL + qR) - (qLo + qRo)) / (2 * dtSec) +
+                  theta * convNew + (1 - theta) * convOld +
+                  G * Aavg * (theta * presNew + (1 - theta) * presOld) +
+                  G * Aavg * (Sf - S0);
+
+                const uL = qL / AL, uR = qR / AR;
+                const dSfdQ = (2 * Math.abs(qAvg)) / (Kavg * Kavg);
+                const dSfdh = -2 * Sf * (5 / 3) / Math.max(1e-3, hAvg);
+
+                Jac[rowM][2 * j] = -G * Aavg * theta / dx + G * Aavg * 0.5 * theta * dSfdh + theta * (uL * uL * TL) / dx;
+                Jac[rowM][2 * (j + 1)] = G * Aavg * theta / dx + G * Aavg * 0.5 * theta * dSfdh - theta * (uR * uR * TR) / dx;
+                Jac[rowM][2 * j + 1] = 1 / (2 * dtSec) - theta * (2 * uL) / dx + G * Aavg * 0.5 * theta * dSfdQ;
+                Jac[rowM][2 * (j + 1) + 1] = 1 / (2 * dtSec) + theta * (2 * uR) / dx + G * Aavg * 0.5 * theta * dSfdQ;
+                Rhs[rowM] = -resM;
+              }
+
+              // Downstream BC at x_J (node index J)
+              const rowBC = M - 1;
+              if (downstreamBc === 'normal_depth') {
+                const hEnd = Math.max(1e-3, hNew[J]);
+                const KEnd = conveyance(hEnd, b, z, nManning);
+                const qNorm = KEnd * Math.sqrt(S0);
+                const dQdh = (conveyance(hEnd + 1e-4, b, z, nManning) - KEnd) / 1e-4 * Math.sqrt(S0);
+                Jac[rowBC][2 * J] = -dQdh;
+                Jac[rowBC][2 * J + 1] = 1.0;
+                Rhs[rowBC] = -(qNew[J] - qNorm);
+              } else if (downstreamBc === 'zero_grad') {
+                Jac[rowBC][2 * J + 1] = 1.0;
+                Jac[rowBC][2 * (J - 1) + 1] = -1.0;
+                Rhs[rowBC] = -(qNew[J] - qNew[J - 1]);
+              } else {
+                Jac[rowBC][2 * J] = 1.0;
+                Rhs[rowBC] = h0 - hNew[J];
+              }
+
+              const delta = solveDense(Jac, Rhs);
+              let maxD = 0;
+              for (let j = 0; j < totalX; j++) {
+                hNew[j] = Math.max(1e-3, hNew[j] + delta[2 * j]);
+                qNew[j] = qNew[j] + delta[2 * j + 1];
+                maxD = Math.max(maxD, Math.abs(delta[2 * j]), Math.abs(delta[2 * j + 1]));
+              }
+              if (maxD < 1e-4) break;
+            }
+            H[n + 1] = hNew;
+            Q[n + 1] = qNew;
+
+          } else if (scheme === 'abbott_ionescu') {
+            // 2. Abbott–Ionescu 6-Point Staggered Implicit (Scalar Double Sweep TDMA)
+            // Alternating unknowns: U = [Q_0, h_1, Q_1, h_2, ..., Q_{J-1}, h_J] (length 2*J+1 -> mapped to nodes)
+            // Here we assemble the staggered tridiagonal system of size M = 2*J + 1:
+            // even indices 2k => Q at x_k (k=0..J), odd indices 2k+1 => h at x_{k+1/2} (k=0..J-1)
+            const M = 2 * J + 1;
+            const uOld = new Array(M);
+            for (let j = 0; j < totalX; j++) uOld[2 * j] = qOld[j];
+            for (let j = 0; j < J; j++) uOld[2 * j + 1] = 0.5 * (hOld[j] + hOld[j + 1]);
+
+            let uGuess = uOld.slice();
+            uGuess[0] = qBCNew;
+
+            for (let iter = 0; iter < 4; iter++) {
+              const a = new Float64Array(M);
+              const dMain = new Float64Array(M);
+              const c = new Float64Array(M);
+              const rhs = new Float64Array(M);
+
+              // Row 0: Upstream Q_0 = qBCNew
+              dMain[0] = 1.0;
+              rhs[0] = qBCNew;
+
+              // Odd rows (2k+1): Continuity at staggered h-node (k+1/2)
+              for (let k = 0; k < J; k++) {
+                const idx = 2 * k + 1;
+                const hMid = Math.max(1e-3, 0.5 * (uOld[idx] + uGuess[idx]));
+                const Tmid = topWidthFromH(hMid, b, z);
+                a[idx] = -theta / dx;
+                dMain[idx] = Tmid / dtSec;
+                c[idx] = theta / dx;
+                rhs[idx] = (Tmid / dtSec) * uOld[idx] - ((1 - theta) / dx) * (uOld[idx + 1] - uOld[idx - 1]);
+              }
+
+              // Even interior rows (2k, k=1..J-1): Momentum at Q-node k
+              for (let k = 1; k < J; k++) {
+                const idx = 2 * k;
+                const hL = Math.max(1e-3, 0.5 * (uOld[idx - 1] + uGuess[idx - 1]));
+                const hR = Math.max(1e-3, 0.5 * (uOld[idx + 1] + uGuess[idx + 1]));
+                const hNode = 0.5 * (hL + hR);
+                const Anode = areaFromH(hNode, b, z);
+                const Knode = conveyance(hNode, b, z, nManning);
+                const qRef = 0.5 * (uOld[idx] + uGuess[idx]);
+                const fricCoeff = G * Anode * Math.abs(qRef) / (Knode * Knode);
+
+                // Convective term linearized explicitly from guess
+                const qPrev = uGuess[idx - 2], qNext = uGuess[idx + 2];
+                const Aprev = areaFromH(hL, b, z), Anext = areaFromH(hR, b, z);
+                const conv = (qNext * qNext / Anext - qPrev * qPrev / Aprev) / (2 * dx);
+
+                a[idx] = -G * Anode * theta / dx;
+                dMain[idx] = 1.0 / dtSec + fricCoeff;
+                c[idx] = G * Anode * theta / dx;
+                rhs[idx] = uOld[idx] / dtSec - conv + G * Anode * S0 - G * Anode * ((1 - theta) / dx) * (uOld[idx + 1] - uOld[idx - 1]);
+              }
+
+              // Last row (M-1 = 2J): Downstream BC at Q_J
+              const last = M - 1;
+              if (downstreamBc === 'normal_depth') {
+                const hEnd = Math.max(1e-3, uGuess[last - 1]);
+                const KEnd = conveyance(hEnd, b, z, nManning);
+                const dQdh = (conveyance(hEnd + 1e-4, b, z, nManning) - KEnd) / 1e-4 * Math.sqrt(S0);
+                a[last] = -dQdh;
+                dMain[last] = 1.0;
+                rhs[last] = KEnd * Math.sqrt(S0) - dQdh * hEnd;
+              } else if (downstreamBc === 'zero_grad') {
+                // Q_J = Q_{J-1} via staggered continuity closure: h_{J-1/2} steady
+                a[last] = -1.0;
+                dMain[last] = 0.0;
+                // Keep strictly tridiagonal: Q_J - Q_{J-1} approximated via rating or small relaxation
+                a[last] = 0.0;
+                dMain[last] = 1.0;
+                rhs[last] = uGuess[last - 2];
+              } else {
+                const hEnd = h0;
+                a[last] = 0.0;
+                dMain[last] = 1.0;
+                rhs[last] = conveyance(hEnd, b, z, nManning) * Math.sqrt(S0);
+              }
+
+              uGuess = solveTDMA(a, dMain, c, rhs);
+            }
+
+            // Reconstruct collocated Q and H at nodes j = 0..J
+            const qNew = new Array(totalX);
+            const hNew = new Array(totalX);
+            for (let j = 0; j < totalX; j++) qNew[j] = uGuess[2 * j];
+            hNew[0] = Math.max(1e-3, uGuess[1]);
+            for (let j = 1; j < J; j++) {
+              hNew[j] = Math.max(1e-3, 0.5 * (uGuess[2 * j - 1] + uGuess[2 * j + 1]));
+            }
+            hNew[J] = downstreamBc === 'fixed_h' ? h0 : Math.max(1e-3, uGuess[2 * J - 1]);
+
+            H[n + 1] = hNew;
+            Q[n + 1] = qNew;
+
+          } else {
+            // 3. Lax–Friedrichs Explicit OR 4. MUSCL–HLL 2nd-Order TVD FVM (SSP-RK2)
+            let cMax = 0;
+            for (let j = 0; j < totalX; j++) {
+              const A = areaFromH(hOld[j], b, z);
+              const T = topWidthFromH(hOld[j], b, z);
+              const u = Math.abs(qOld[j]) / A;
+              const c = Math.sqrt(G * A / T);
+              if (u + c > cMax) cMax = u + c;
+            }
+            const cflStep = cMax * dtSec / dx;
+            const nSub = Math.max(1, Math.ceil(cflStep / 0.85));
+            if (nSub > 1 && !subStepNote) {
+              subStepNote = 'Automatic CFL sub-stepping (' + nSub + ' sub-steps per Δt) applied to satisfy CFL ≤ 0.9.';
+            }
+            const dtSub = dtSec / nSub;
+
+            let hCur = hOld.slice();
+            let qCur = qOld.slice();
+
+            function musclRhs(hState, qState) {
+              const Acur = hState.map(function (h) { return areaFromH(h, b, z); });
+              const sA = new Array(totalX).fill(0);
+              const sQ = new Array(totalX).fill(0);
+              for (let j = 1; j < J; j++) {
+                sA[j] = minmod(Acur[j] - Acur[j - 1], Acur[j + 1] - Acur[j]);
+                sQ[j] = minmod(qState[j] - qState[j - 1], qState[j + 1] - qState[j]);
+              }
+              const F1 = new Array(J), F2 = new Array(J);
+              for (let j = 0; j < J; j++) {
+                const fl = hllFlux(
+                  Acur[j] + 0.5 * sA[j], qState[j] + 0.5 * sQ[j],
+                  Acur[j + 1] - 0.5 * sA[j + 1], qState[j + 1] - 0.5 * sQ[j + 1],
+                  b, z
+                );
+                F1[j] = fl[0]; F2[j] = fl[1];
+              }
+              const dA = new Array(totalX).fill(0);
+              const dQ = new Array(totalX).fill(0);
+              for (let j = 1; j < J; j++) {
+                const Kc = conveyance(hState[j], b, z, nManning);
+                const Sf = (qState[j] * Math.abs(qState[j])) / (Kc * Kc);
+                dA[j] = -(F1[j] - F1[j - 1]) / dx;
+                dQ[j] = -(F2[j] - F2[j - 1]) / dx + G * Acur[j] * (S0 - Sf);
+              }
+              return { Acur: Acur, dA: dA, dQ: dQ };
+            }
+
+            for (let s = 0; s < nSub; s++) {
+              const frac = (s + 1) / nSub;
+              const qBCSub = qOld[0] + frac * (qBCNew - qOld[0]);
+              const hNext = hCur.slice();
+              const qNext = qCur.slice();
+
+              if (scheme === 'lax_friedrichs') {
+                for (let j = 1; j < J; j++) {
+                  const AL = areaFromH(hCur[j - 1], b, z), AR = areaFromH(hCur[j + 1], b, z);
+                  const QL = qCur[j - 1], QR = qCur[j + 1];
+                  const Aavg = 0.5 * (AL + AR);
+                  const Qavg = 0.5 * (QL + QR);
+                  const F2L = QL * QL / AL + G * pressureForceI1(hCur[j - 1], b, z);
+                  const F2R = QR * QR / AR + G * pressureForceI1(hCur[j + 1], b, z);
+                  const hAvg = hFromArea(Aavg, b, z);
+                  const Kavg = conveyance(hAvg, b, z, nManning);
+                  const Sf = (Qavg * Math.abs(Qavg)) / (Kavg * Kavg);
+
+                  const Anew = Aavg - (dtSub / (2 * dx)) * (QR - QL);
+                  const Qnew = Qavg - (dtSub / (2 * dx)) * (F2R - F2L) + dtSub * G * Aavg * (S0 - Sf);
+                  hNext[j] = hFromArea(Anew, b, z);
+                  qNext[j] = Qnew;
+                }
+                qNext[0] = qBCSub;
+                hNext[0] = hNext[1];
+                applyExplicitDS(hNext, qNext);
+              } else {
+                // SSP-RK2 MUSCL-HLL
+                const r1 = musclRhs(hCur, qCur);
+                const hStar = hCur.slice(), qStar = qCur.slice();
+                for (let j = 1; j < J; j++) {
+                  hStar[j] = hFromArea(r1.Acur[j] + dtSub * r1.dA[j], b, z);
+                  qStar[j] = qCur[j] + dtSub * r1.dQ[j];
+                }
+                qStar[0] = qBCSub; hStar[0] = hStar[1];
+                applyExplicitDS(hStar, qStar);
+
+                const r2 = musclRhs(hStar, qStar);
+                for (let j = 1; j < J; j++) {
+                  const A2 = 0.5 * r1.Acur[j] + 0.5 * (r2.Acur[j] + dtSub * r2.dA[j]);
+                  hNext[j] = hFromArea(A2, b, z);
+                  qNext[j] = 0.5 * qCur[j] + 0.5 * (qStar[j] + dtSub * r2.dQ[j]);
+                }
+                qNext[0] = qBCSub; hNext[0] = hNext[1];
+                applyExplicitDS(hNext, qNext);
+              }
+
+              hCur = hNext;
+              qCur = qNext;
+            }
+            H[n + 1] = hCur;
+            Q[n + 1] = qCur;
+          }
+
+          // Diagnostics
+          for (let j = 0; j < totalX; j++) {
+            const h = H[n + 1][j], q = Q[n + 1][j];
+            const A = areaFromH(h, b, z), T = topWidthFromH(h, b, z);
+            const u = Math.abs(q) / A, c = Math.sqrt(G * A / T);
+            const fr = u / c;
+            const cr = (u + c) * dtSec / dx;
+            if (fr > maxFr) maxFr = fr;
+            if (cr > maxCr) maxCr = cr;
+          }
+        }
+
+        // Compute section peaks & global peaks
+        const sectionHPeak = new Array(totalX).fill(0);
+        const sectionQPeak = new Array(totalX).fill(0);
+        let globalHPeak = 0;
+        let outletPeakQ = -Infinity, outletPeakT = 0, inletPeakQ = -Infinity;
+
+        for (let n = 0; n < totalT; n++) {
+          if (Q[n][0] > inletPeakQ) inletPeakQ = Q[n][0];
+          if (Q[n][J] > outletPeakQ) {
+            outletPeakQ = Q[n][J];
+            outletPeakT = timesMin[n];
+          }
+          for (let j = 0; j < totalX; j++) {
+            if (H[n][j] > sectionHPeak[j]) sectionHPeak[j] = H[n][j];
+            if (Q[n][j] > sectionQPeak[j]) sectionQPeak[j] = Q[n][j];
+            if (H[n][j] > globalHPeak) globalHPeak = H[n][j];
+          }
+        }
+
+        const attenPct = inletPeakQ > 0 ? ((inletPeakQ - outletPeakQ) / inletPeakQ) * 100 : 0;
+
+        sol = {
+          L: L, dx: dx, dtMin: dtMin, dtSec: dtSec, durationMin: durationMin,
+          b: b, z: z, nManning: nManning, S0: S0, theta: theta,
+          scheme: scheme, downstreamBc: downstreamBc,
+          J: J, totalX: totalX, N: N, totalT: totalT,
+          xCoords: xCoords, bedElev: bedElev, timesMin: timesMin,
+          Q: Q, H: H, h0: h0, Q0: Q0,
+          sectionHPeak: sectionHPeak, sectionQPeak: sectionQPeak,
+          globalHPeak: globalHPeak,
+          outletPeakQ: outletPeakQ, outletPeakT: outletPeakT, attenPct: attenPct,
+          maxFr: maxFr, maxCr: maxCr
+        };
+
+        showStatus(subStepNote || '', 'info');
+        updateKPIs();
+        drawHydrographCharts();
+        buildCrossSectionCards();
+        els.timeScrubber.min = '0';
+        els.timeScrubber.max = String(N);
+        currentFrame = 0;
+        renderFrame(0);
+        drawDiscretizationOnCanvas(els.discretizationCanvas, sol);
+        renderResultsTable();
+        startAnimLoop();
+      }
+
+      // =========================================================================
+      // 5. KPI & PURE CANVAS HYDROGRAPH CHARTS
+      // =========================================================================
+      function updateKPIs() {
+        els.kpiGrid.textContent = sol.totalX + ' × ' + sol.totalT;
+        els.kpiGridSub.textContent = 'J=' + sol.J + ', N=' + sol.N;
+        els.kpiPeakQ.textContent = sol.outletPeakQ.toFixed(2) + ' m³/s';
+        els.kpiPeakT.textContent = 't = ' + sol.outletPeakT.toFixed(1) + ' min';
+        els.kpiAtten.textContent = sol.attenPct.toFixed(2) + '%';
+        els.kpiMaxH.textContent = sol.globalHPeak.toFixed(3) + ' m';
+        els.kpiInitH.textContent = 'h₀ = ' + sol.h0.toFixed(3) + ' m';
+        els.kpiMaxFr.textContent = sol.maxFr.toFixed(3);
+        els.kpiRegime.textContent = sol.maxFr < 1 ? 'Subcritical (Fr < 1)' : 'Supercritical (Fr ≥ 1)';
+        els.kpiMaxCr.textContent = sol.maxCr.toFixed(2);
+        const isImp = sol.scheme === 'preissmann' || sol.scheme === 'abbott_ionescu';
+        els.kpiStab.textContent = isImp ? 'Uncond. Stable' : 'CFL Sub-stepped';
+      }
+
+      function drawLineChart(canvas, dataMatrix, yLabel) {
+        const dpr = window.devicePixelRatio || 1;
+        const cssW = canvas.clientWidth || 500;
+        const cssH = canvas.clientHeight || 270;
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        const padL = 52, padR = 16, padT = 26, padB = 38;
+        const plotW = cssW - padL - padR;
+        const plotH = cssH - padT - padB;
+
+        let yMin = Infinity, yMax = -Infinity;
+        for (let n = 0; n < sol.totalT; n++) {
+          for (let j = 0; j < sol.totalX; j++) {
+            const v = dataMatrix[n][j];
+            if (v < yMin) yMin = v;
+            if (v > yMax) yMax = v;
+          }
+        }
+        const yPad = Math.max(0.05, (yMax - yMin) * 0.12);
+        yMin = Math.max(0, yMin - yPad * 0.5);
+        yMax = yMax + yPad;
+
+        const xToPx = function (t) { return padL + (t / Math.max(1e-6, sol.durationMin)) * plotW; };
+        const yToPx = function (v) { return padT + plotH - ((v - yMin) / Math.max(1e-6, yMax - yMin)) * plotH; };
+
+        // Grid & ticks
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#64748b';
+        for (let i = 0; i <= 4; i++) {
+          const v = yMin + (i / 4) * (yMax - yMin);
+          const py = yToPx(v);
+          ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+          ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+          ctx.fillText(v.toFixed(yLabel === 'm' ? 2 : 0), padL - 6, py);
+        }
+        for (let i = 0; i <= 5; i++) {
+          const t = (i / 5) * sol.durationMin;
+          const px = xToPx(t);
+          ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + plotH); ctx.stroke();
+          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.fillText(t.toFixed(0), px, padT + plotH + 6);
+        }
+
+        // Axes
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(padL, padT, plotW, plotH);
+
+        // Curves
+        for (let j = 0; j < sol.totalX; j++) {
+          ctx.save();
+          ctx.strokeStyle = PALETTE[j % PALETTE.length];
+          ctx.lineWidth = (j === 0 || j === sol.J) ? 2.2 : 1.4;
+          if (j === 0) ctx.setLineDash([5, 3]);
+          ctx.beginPath();
+          for (let n = 0; n < sol.totalT; n++) {
+            const px = xToPx(sol.timesMin[n]);
+            const py = yToPx(dataMatrix[n][j]);
+            if (n === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Axis titles & mini legend
+        ctx.fillStyle = '#334155';
+        ctx.font = '600 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Time (min)', padL + plotW * 0.5, cssH - 8);
+
+        ctx.textAlign = 'left';
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        ctx.fillStyle = PALETTE[0];
+        ctx.fillText('--- x0 (Inlet)', padL + 4, 12);
+        ctx.fillStyle = PALETTE[sol.J % PALETTE.length];
+        ctx.fillText('— x' + sol.J + ' (Outlet)', padL + 108, 12);
+      }
+
+      function drawHydrographCharts() {
+        drawLineChart(els.chartQ, sol.Q, 'm3/s');
+        drawLineChart(els.chartH, sol.H, 'm');
+      }
+
+      // =========================================================================
+      // 6. ANIMATED CROSS-SECTIONAL VIEW GRID (PRIMARY HIGHLIGHT)
+      // =========================================================================
+      function buildCrossSectionCards() {
+        els.crossSectionsGrid.innerHTML = '';
+        csCards = [];
+
+        for (let j = 0; j < sol.totalX; j++) {
+          const card = document.createElement('div');
+          card.className = 'bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col transition-all duration-150';
+
+          const roleBadge = j === 0
+            ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800">U/S x₀</span>'
+            : (j === sol.J
+              ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-100 text-teal-800">D/S x_J</span>'
+              : '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">x' + j + '</span>');
+
+          card.innerHTML =
+            '<div class="px-3 py-2 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-1">' +
+              '<div class="flex items-center gap-1.5">' +
+                '<span class="text-xs font-bold font-mono text-slate-900">x<sub>' + j + '</sub> = ' + sol.xCoords[j].toFixed(0) + ' m</span>' +
+              '</div>' +
+              '<div class="flex items-center gap-1.5">' +
+                '<span class="cs-peak-badge hidden px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-red-600 text-white tracking-wider">PEAK</span>' +
+                roleBadge +
+              '</div>' +
+            '</div>' +
+            '<div class="p-2 bg-white">' +
+              '<canvas class="w-full h-[155px] block rounded-lg"></canvas>' +
+            '</div>' +
+            '<div class="px-3 py-2 border-t border-slate-100 bg-slate-50/60 grid grid-cols-3 gap-x-2 gap-y-1 text-[10.5px] font-mono tabular-nums">' +
+              '<div><span class="text-slate-400">h:</span> <span class="cs-h font-bold text-ocean-800">--</span></div>' +
+              '<div><span class="text-amber-700">h₀:</span> <span class="font-semibold text-amber-800">' + sol.h0.toFixed(2) + 'm</span></div>' +
+              '<div><span class="text-red-700">h_pk:</span> <span class="font-bold text-red-700">' + sol.sectionHPeak[j].toFixed(2) + 'm</span></div>' +
+              '<div><span class="text-slate-400">Q:</span> <span class="cs-q font-semibold text-slate-800">--</span></div>' +
+              '<div><span class="text-slate-400">V:</span> <span class="cs-v font-semibold text-slate-700">--</span></div>' +
+              '<div><span class="text-slate-400">Fr:</span> <span class="cs-fr font-semibold text-slate-700">--</span></div>' +
+            '</div>';
+
+          els.crossSectionsGrid.appendChild(card);
+          csCards.push({
+            j: j,
+            card: card,
+            canvas: card.querySelector('canvas'),
+            peakBadge: card.querySelector('.cs-peak-badge'),
+            elH: card.querySelector('.cs-h'),
+            elQ: card.querySelector('.cs-q'),
+            elV: card.querySelector('.cs-v'),
+            elFr: card.querySelector('.cs-fr')
+          });
+        }
+      }
+
+      /**
+       * Renders a single cross-section (rectangular or trapezoidal) onto any 2D context
+       * at (ox, oy) with size (w, h). Used both for live cards and PNG/GIF exports.
+       */
+      function renderCrossSectionCanvas(ctx, ox, oy, w, h, opts) {
+        const hLive = opts.hLive;
+        const hInit = opts.hInit;
+        const hPeak = opts.hPeak;
+        const maxAxisH = opts.maxAxisH;
+        const b = opts.b;
+        const z = opts.z;
+
+        ctx.save();
+        ctx.translate(ox, oy);
+
+        // Background sky/air
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, w, h);
+
+        const padL = 34;
+        const padR = 14;
+        const padT = 18;
+        const padB = 20;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const bedY = padT + plotH;
+
+        const maxTopW = b + 2.0 * z * maxAxisH;
+        const bankMargin = Math.max(16, plotW * 0.12);
+        const usableW = plotW - 2 * bankMargin;
+        const cx = padL + plotW * 0.5;
+
+        const halfWAtDepth = function (depth) {
+          const tw = b + 2.0 * z * Math.max(0, depth);
+          return 0.5 * (tw / maxTopW) * usableW;
+        };
+        const yFromDepth = function (depth) {
+          return bedY - (Math.max(0, Math.min(maxAxisH, depth)) / maxAxisH) * plotH;
+        };
+
+        // Y-axis depth ticks
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#64748b';
+        ctx.font = '9px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i <= 3; i++) {
+          const d = (i / 3) * maxAxisH;
+          const py = yFromDepth(d);
+          ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(w - padR, py); ctx.stroke();
+          ctx.fillText(d.toFixed(1), padL - 4, py);
+        }
+
+        // Channel geometry polygon points
+        const hwBot = halfWAtDepth(0);
+        const hwTop = halfWAtDepth(maxAxisH);
+
+        // 1. Live Animated Water Polygon
+        const wy = yFromDepth(hLive);
+        const hwWat = halfWAtDepth(hLive);
+        if (hLive > 0) {
+          const grad = ctx.createLinearGradient(0, wy, 0, bedY);
+          grad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
+          grad.addColorStop(1, 'rgba(2, 132, 199, 0.72)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(cx - hwBot, bedY);
+          ctx.lineTo(cx + hwBot, bedY);
+          ctx.lineTo(cx + hwWat, wy);
+          ctx.lineTo(cx - hwWat, wy);
+          ctx.closePath();
+          ctx.fill();
+
+          // Bold solid blue top water-surface line
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - hwWat, wy);
+          ctx.lineTo(cx + hwWat, wy);
+          ctx.stroke();
+
+          // Live water triangle marker
+          ctx.fillStyle = '#0284c7';
+          ctx.beginPath();
+          ctx.moveTo(cx, wy);
+          ctx.lineTo(cx - 4, wy - 5.5);
+          ctx.lineTo(cx + 4, wy - 5.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 2. Earth Banks & Bed with Hatched Fill
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(padL, padT);
+        ctx.lineTo(cx - hwTop, padT);
+        ctx.lineTo(cx - hwBot, bedY);
+        ctx.lineTo(cx + hwBot, bedY);
+        ctx.lineTo(cx + hwTop, padT);
+        ctx.lineTo(w - padR, padT);
+        ctx.lineTo(w - padR, h);
+        ctx.lineTo(padL, h);
+        ctx.closePath();
+        ctx.fillStyle = '#e7d5be';
+        ctx.fill();
+        ctx.clip();
+
+        ctx.strokeStyle = '#c2a27d';
+        ctx.lineWidth = 1;
+        for (let k = -h; k < w + h; k += 8) {
+          ctx.beginPath();
+          ctx.moveTo(padL + k, padT);
+          ctx.lineTo(padL + k - h, h);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Channel Bank & Bed Outline
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT);
+        ctx.lineTo(cx - hwTop, padT);
+        ctx.lineTo(cx - hwBot, bedY);
+        ctx.lineTo(cx + hwBot, bedY);
+        ctx.lineTo(cx + hwTop, padT);
+        ctx.lineTo(w - padR, padT);
+        ctx.stroke();
+
+        // 3. Dashed Horizontal Line: Initial Depth h0
+        if (showH0) {
+          const y0 = yFromDepth(hInit);
+          const hw0 = halfWAtDepth(hInit);
+          ctx.save();
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 2.0;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.moveTo(cx - hw0, y0);
+          ctx.lineTo(cx + hw0, y0);
+          ctx.stroke();
+          ctx.restore();
+
+          // Right-aligned crisp label
+          const lbl0 = 'h₀=' + hInit.toFixed(2) + 'm';
+          ctx.font = '700 9px "JetBrains Mono", monospace';
+          const tw0 = ctx.measureText(lbl0).width;
+          const lx0 = Math.min(w - padR - 2, cx + hw0 - 2);
+          const ly0 = Math.min(bedY - 7, y0 + 9);
+          ctx.fillStyle = 'rgba(255, 251, 235, 0.9)';
+          ctx.fillRect(lx0 - tw0 - 3, ly0 - 5.5, tw0 + 5, 11);
+          ctx.fillStyle = '#b45309';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(lbl0, lx0, ly0);
+        }
+
+        // 4. Dotted Horizontal Line: Section Peak h_peak
+        if (showHpeak) {
+          const yp = yFromDepth(hPeak);
+          const hwp = halfWAtDepth(hPeak);
+          ctx.save();
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([2, 4]);
+          ctx.beginPath();
+          ctx.moveTo(cx - hwp, yp);
+          ctx.lineTo(cx + hwp, yp);
+          ctx.stroke();
+          ctx.restore();
+
+          // Left-aligned crisp label
+          const lblP = 'h_peak=' + hPeak.toFixed(2) + 'm';
+          ctx.font = '700 9px "JetBrains Mono", monospace';
+          const twP = ctx.measureText(lblP).width;
+          const lxP = Math.max(padL + 2, cx - hwp + 2);
+          const lyP = Math.max(padT + 6, yp - 7);
+          ctx.fillStyle = 'rgba(254, 242, 242, 0.92)';
+          ctx.fillRect(lxP - 2, lyP - 5.5, twP + 5, 11);
+          ctx.fillStyle = '#b91c1c';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(lblP, lxP, lyP);
+        }
+
+        // Top Width T annotation in bed
+        const curT = topWidthFromH(hLive, b, z);
+        ctx.fillStyle = '#78350f';
+        ctx.font = '600 9.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('T = ' + curT.toFixed(1) + ' m' + (z > 0 ? ' (z=' + z + ')' : ''), cx, bedY + 10);
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 7. SYNCHRONIZED LONGITUDINAL PROFILE ANIMATION
+      // =========================================================================
+      function drawLongitudinalProfile(nIdx) {
+        const canvas = els.longitudinalCanvas;
+        const dpr = window.devicePixelRatio || 1;
+        const cssW = canvas.clientWidth || 900;
+        const cssH = canvas.clientHeight || 340;
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        const padL = 56, padR = 24, padT = 28, padB = 40;
+        const plotW = cssW - padL - padR;
+        const plotH = cssH - padT - padB;
+
+        const minBed = sol.bedElev[sol.J];
+        const maxTop = sol.bedElev[0] + sol.globalHPeak * verticalExag;
+        const yPad = Math.max(0.5, (maxTop - minBed) * 0.08);
+        const yMin = minBed - yPad * 0.4;
+        const yMax = maxTop + yPad;
+
+        const xToPx = function (x) { return padL + (x / Math.max(1e-6, sol.L)) * plotW; };
+        const yToPx = function (zVal) { return padT + plotH - ((zVal - yMin) / Math.max(1e-6, yMax - yMin)) * plotH; };
+
+        // Grid
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#64748b';
+        for (let i = 0; i <= 4; i++) {
+          const zv = yMin + (i / 4) * (yMax - yMin);
+          const py = yToPx(zv);
+          ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+          ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+          ctx.fillText(zv.toFixed(1) + 'm', padL - 6, py);
+        }
+        for (let j = 0; j < sol.totalX; j++) {
+          const px = xToPx(sol.xCoords[j]);
+          ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + plotH); ctx.stroke();
+          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.fillText('x' + j, px, padT + plotH + 6);
+        }
+
+        // Bed fill
+        ctx.fillStyle = 'rgba(180, 83, 9, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(xToPx(sol.xCoords[0]), yToPx(sol.bedElev[0]));
+        for (let j = 1; j < sol.totalX; j++) ctx.lineTo(xToPx(sol.xCoords[j]), yToPx(sol.bedElev[j]));
+        ctx.lineTo(padL + plotW, padT + plotH);
+        ctx.lineTo(padL, padT + plotH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Live Water Surface fill
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.28)';
+        ctx.beginPath();
+        for (let j = 0; j < sol.totalX; j++) {
+          const px = xToPx(sol.xCoords[j]);
+          const py = yToPx(sol.bedElev[j] + sol.H[nIdx][j] * verticalExag);
+          if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        for (let j = sol.J; j >= 0; j--) {
+          ctx.lineTo(xToPx(sol.xCoords[j]), yToPx(sol.bedElev[j]));
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Bed Line
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let j = 0; j < sol.totalX; j++) {
+          const px = xToPx(sol.xCoords[j]), py = yToPx(sol.bedElev[j]);
+          if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Dashed Initial Water Surface h0(x)
+        if (showH0) {
+          ctx.save();
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          for (let j = 0; j < sol.totalX; j++) {
+            const px = xToPx(sol.xCoords[j]), py = yToPx(sol.bedElev[j] + sol.h0 * verticalExag);
+            if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Dotted Peak Envelope h_peak(x)
+        if (showHpeak) {
+          ctx.save();
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = 2.0;
+          ctx.setLineDash([2, 4]);
+          ctx.beginPath();
+          for (let j = 0; j < sol.totalX; j++) {
+            const px = xToPx(sol.xCoords[j]), py = yToPx(sol.bedElev[j] + sol.sectionHPeak[j] * verticalExag);
+            if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Live Water Surface Line
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let j = 0; j < sol.totalX; j++) {
+          const px = xToPx(sol.xCoords[j]), py = yToPx(sol.bedElev[j] + sol.H[nIdx][j] * verticalExag);
+          if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Legend
+        ctx.font = '600 11px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#0284c7'; ctx.fillText('— Live h(x, t)', padL + 6, 14);
+        ctx.fillStyle = '#b45309'; ctx.fillText('--- Initial h₀(x)', padL + 115, 14);
+        ctx.fillStyle = '#dc2626'; ctx.fillText('··· Peak Envelope h_peak(x)', padL + 235, 14);
+        ctx.fillStyle = '#92400e'; ctx.fillText('— Bed z_bed(x)', padL + 420, 14);
+      }
+
+      // =========================================================================
+      // 8. SYNCHRONIZED FRAME RENDERING & ANIMATION LOOP
+      // =========================================================================
+      function renderFrame(frameIdx) {
+        if (!sol) return;
+        const nIdx = Math.max(0, Math.min(sol.N, Math.round(frameIdx)));
+        const tMin = sol.timesMin[nIdx];
+        const tSec = Math.round(tMin * 60);
+
+        els.timeScrubber.value = String(nIdx);
+        els.timeReadout.textContent = 'n=' + nIdx + ' | ' + tMin.toFixed(1) + ' min (' + tSec + ' s)';
+
+        const dpr = window.devicePixelRatio || 1;
+        const globalAxisH = Math.max(0.5, sol.globalHPeak * 1.25);
+
+        for (let j = 0; j < csCards.length; j++) {
+          const item = csCards[j];
+          const hLive = sol.H[nIdx][j];
+          const qLive = sol.Q[nIdx][j];
+          const hPeak = sol.sectionHPeak[j];
+          const A = areaFromH(hLive, sol.b, sol.z);
+          const T = topWidthFromH(hLive, sol.b, sol.z);
+          const V = qLive / A;
+          const Fr = Math.abs(V) / Math.sqrt(G * A / T);
+
+          const isAtPeak = hLive >= hPeak * 0.99 && hPeak > sol.h0 * 1.02;
+          item.card.classList.toggle('peak-card-active', isAtPeak);
+          item.peakBadge.classList.toggle('hidden', !isAtPeak);
+
+          item.elH.textContent = hLive.toFixed(2) + 'm';
+          item.elQ.textContent = qLive.toFixed(1);
+          item.elV.textContent = V.toFixed(2);
+          item.elFr.textContent = Fr.toFixed(2);
+
+          const canvas = item.canvas;
+          const cssW = canvas.clientWidth || 240;
+          const cssH = canvas.clientHeight || 155;
+          if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+            canvas.width = Math.round(cssW * dpr);
+            canvas.height = Math.round(cssH * dpr);
+          }
+          const ctx = canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          renderCrossSectionCanvas(ctx, 0, 0, cssW, cssH, {
+            hLive: hLive,
+            hInit: sol.h0,
+            hPeak: hPeak,
+            maxAxisH: uniformY ? globalAxisH : Math.max(0.5, hPeak * 1.25),
+            b: sol.b,
+            z: sol.z
+          });
+        }
+
+        drawLongitudinalProfile(nIdx);
+      }
+
+      function startAnimLoop() {
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        lastTs = null;
+        function tick(ts) {
+          if (sol && isPlaying) {
+            if (lastTs === null) lastTs = ts;
+            const dt = (ts - lastTs) / 1000;
+            lastTs = ts;
+            currentFrame += dt * 8.0 * speedMult;
+            if (currentFrame > sol.N) currentFrame = 0;
+            renderFrame(currentFrame);
+          } else {
+            lastTs = ts;
+          }
+          rafId = requestAnimationFrame(tick);
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // =========================================================================
+      // 9. COMPOSITE GRID PNG & PURE-JS GIF89a EXPORTER
+      // =========================================================================
+      function renderCompositeGridCanvas(nIdx, scale) {
+        const cols = Math.min(3, sol.totalX);
+        const rows = Math.ceil(sol.totalX / cols);
+        const cardW = 270, cardH = 215, gap = 12, pad = 16, headerH = 60;
+        const W = pad * 2 + cols * cardW + (cols - 1) * gap;
+        const H = headerH + pad + rows * cardH + (rows - 1) * gap + pad;
+
+        const off = document.createElement('canvas');
+        off.width = Math.round(W * scale);
+        off.height = Math.round(H * scale);
+        const ctx = off.getContext('2d', { willReadFrequently: true });
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, headerH);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, headerH); ctx.lineTo(W, headerH); ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 14px Inter, sans-serif';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText('Animated Cross-Sectional View Grid (x0 to x' + sol.J + ')', pad, 10);
+
+        ctx.fillStyle = '#b45309';
+        ctx.font = '700 11.5px Inter, sans-serif';
+        ctx.fillText('Dashed: Initial h₀ • Dotted: Section Peak h_peak', pad, 32);
+
+        ctx.fillStyle = '#0369a1';
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('n=' + nIdx + ' | t=' + sol.timesMin[nIdx].toFixed(1) + ' min', W - pad, 18);
+
+        const globalAxisH = Math.max(0.5, sol.globalHPeak * 1.25);
+
+        for (let j = 0; j < sol.totalX; j++) {
+          const col = j % cols, row = Math.floor(j / cols);
+          const cx = pad + col * (cardW + gap);
+          const cy = headerH + pad + row * (cardH + gap);
+
+          const hLive = sol.H[nIdx][j];
+          const qLive = sol.Q[nIdx][j];
+          const hPeak = sol.sectionHPeak[j];
+          const A = areaFromH(hLive, sol.b, sol.z);
+          const V = qLive / A;
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(cx, cy, cardW, cardH);
+          ctx.strokeStyle = (hLive >= hPeak * 0.99 && hPeak > sol.h0 * 1.02) ? '#dc2626' : '#cbd5e1';
+          ctx.lineWidth = (hLive >= hPeak * 0.99 && hPeak > sol.h0 * 1.02) ? 2 : 1;
+          ctx.strokeRect(cx + 0.5, cy + 0.5, cardW - 1, cardH - 1);
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '700 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText('x' + j + ' = ' + sol.xCoords[j].toFixed(0) + ' m', cx + 10, cy + 14);
+
+          renderCrossSectionCanvas(ctx, cx + 6, cy + 26, cardW - 12, 152, {
+            hLive: hLive, hInit: sol.h0, hPeak: hPeak,
+            maxAxisH: uniformY ? globalAxisH : Math.max(0.5, hPeak * 1.25),
+            b: sol.b, z: sol.z
+          });
+
+          ctx.fillStyle = '#334155';
+          ctx.font = '600 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText('h:' + hLive.toFixed(2) + 'm  Q:' + qLive.toFixed(1) + '  V:' + V.toFixed(2) + 'm/s', cx + 10, cy + 196);
+        }
+        return off;
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      // Minimal pure-JS GIF89a encoder
+      function encodeGif89a(frames, width, height, delayCs) {
+        const palette = [];
+        for (let r = 0; r < 6; r++) for (let g = 0; g < 6; g++) for (let b = 0; b < 6; b++) palette.push([r * 51, g * 51, b * 51]);
+        while (palette.length < 256) palette.push([255, 255, 255]);
+
+        const bytes = [];
+        const pushStr = function (s) { for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i)); };
+        const pushU16 = function (v) { bytes.push(v & 0xff, (v >> 8) & 0xff); };
+
+        pushStr('GIF89a'); pushU16(width); pushU16(height);
+        bytes.push(0xf7, 0x00, 0x00);
+        for (let i = 0; i < 256; i++) bytes.push(palette[i][0], palette[i][1], palette[i][2]);
+        bytes.push(0x21, 0xff, 0x0b); pushStr('NETSCAPE2.0'); bytes.push(0x03, 0x01, 0x00, 0x00, 0x00);
+
+        for (let f = 0; f < frames.length; f++) {
+          const data = frames[f].data;
+          const nPix = width * height;
+          const indices = new Uint8Array(nPix);
+          for (let p = 0, idx = 0; p < nPix; p++, idx += 4) {
+            const r = Math.round(data[idx] / 51);
+            const g = Math.round(data[idx + 1] / 51);
+            const b = Math.round(data[idx + 2] / 51);
+            indices[p] = r * 36 + g * 6 + b;
+          }
+
+          // LZW
+          const clearCode = 256, eoiCode = 257, outBytes = [];
+          let bitBuf = 0, bitCount = 0, codeSize = 9, nextCode = 258;
+          let dict = new Map();
+          const writeCode = function (code, size) {
+            bitBuf |= (code << bitCount); bitCount += size;
+            while (bitCount >= 8) { outBytes.push(bitBuf & 0xff); bitBuf >>= 8; bitCount -= 8; }
+          };
+          writeCode(clearCode, codeSize);
+          let prefix = indices[0];
+          for (let i = 1; i < nPix; i++) {
+            const k = indices[i], key = (prefix << 8) | k;
+            const found = dict.get(key);
+            if (found !== undefined) { prefix = found; }
+            else {
+              writeCode(prefix, codeSize);
+              if (nextCode < 4096) {
+                dict.set(key, nextCode++);
+                if (nextCode > (1 << codeSize) && codeSize < 12) codeSize++;
+              } else {
+                writeCode(clearCode, codeSize); dict = new Map(); codeSize = 9; nextCode = 258;
+              }
+              prefix = k;
+            }
+          }
+          writeCode(prefix, codeSize); writeCode(eoiCode, codeSize);
+          if (bitCount > 0) outBytes.push(bitBuf & 0xff);
+
+          bytes.push(0x21, 0xf9, 0x04, 0x04); pushU16(Math.max(4, delayCs)); bytes.push(0x00, 0x00);
+          bytes.push(0x2c); pushU16(0); pushU16(0); pushU16(width); pushU16(height); bytes.push(0x00, 8);
+          let off = 0;
+          while (off < outBytes.length) {
+            const len = Math.min(255, outBytes.length - off);
+            bytes.push(len);
+            for (let k = 0; k < len; k++) bytes.push(outBytes[off + k]);
+            off += len;
+          }
+          bytes.push(0x00);
+        }
+        bytes.push(0x3b);
+        return new Blob([new Uint8Array(bytes)], { type: 'image/gif' });
+      }
+
+      async function exportGridGif() {
+        if (!sol) return;
+        const wasPlaying = isPlaying;
+        isPlaying = false;
+        els.btnExportGridGif.disabled = true;
+        try {
+          const totalFrames = Math.min(30, sol.totalT);
+          const frames = [];
+          let w = 0, h = 0;
+          for (let f = 0; f < totalFrames; f++) {
+            const nIdx = Math.round((f / Math.max(1, totalFrames - 1)) * sol.N);
+            const c = renderCompositeGridCanvas(nIdx, 1.0);
+            w = c.width; h = c.height;
+            frames.push(c.getContext('2d').getImageData(0, 0, w, h));
+            els.btnExportGifLabel.textContent = 'Rendering ' + Math.round(((f + 1) / totalFrames) * 100) + '%...';
+            await new Promise(function (r) { setTimeout(r, 0); });
+          }
+          els.btnExportGifLabel.textContent = 'Encoding GIF...';
+          await new Promise(function (r) { setTimeout(r, 20); });
+          const blob = encodeGif89a(frames, w, h, 10);
+          triggerDownload(blob, 'cross_sectional_grid_animation.gif');
+        } finally {
+          els.btnExportGridGif.disabled = false;
+          els.btnExportGifLabel.textContent = 'Export Grid Animation (GIF)';
+          isPlaying = wasPlaying;
+        }
+      }
+
+      // =========================================================================
+      // 10. SPACE-TIME GRIDDED DISCRETIZATION DIAGRAM (J+1 / N+1 STANDARD)
+      // =========================================================================
+      function drawCurlyBraceH(ctx, x1, x2, y, depth, color) {
+        const mid = (x1 + x2) * 0.5, r = Math.min(12, Math.abs(x2 - x1) * 0.15);
+        ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+        ctx.moveTo(x1, y + depth); ctx.quadraticCurveTo(x1, y, x1 + r, y); ctx.lineTo(mid - r, y);
+        ctx.quadraticCurveTo(mid, y, mid, y - depth); ctx.quadraticCurveTo(mid, y, mid + r, y);
+        ctx.lineTo(x2 - r, y); ctx.quadraticCurveTo(x2, y, x2, y + depth); ctx.stroke(); ctx.restore();
+      }
+
+      function drawCurlyBraceV(ctx, yTop, yBot, x, depth, color) {
+        const mid = (yTop + yBot) * 0.5, r = Math.min(12, Math.abs(yBot - yTop) * 0.15);
+        ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+        ctx.moveTo(x - depth, yTop); ctx.quadraticCurveTo(x, yTop, x, yTop + r); ctx.lineTo(x, mid - r);
+        ctx.quadraticCurveTo(x, mid, x + depth, mid); ctx.quadraticCurveTo(x, mid, x, mid + r);
+        ctx.lineTo(x, yBot - r); ctx.quadraticCurveTo(x, yBot, x - depth, yBot); ctx.stroke(); ctx.restore();
+      }
+
+      function drawDiscretizationOnCanvas(canvas, s) {
+        const totalX = s.totalX; // J+1
+        const totalT = s.totalT; // N+1
+        const maxCols = Math.min(totalX, 11);
+        const maxRows = Math.min(totalT, 9);
+
+        const xIdx = [], tIdx = [];
+        for (let k = 0; k < maxCols; k++) xIdx.push(Math.round((k / Math.max(1, maxCols - 1)) * (totalX - 1)));
+        for (let r = 0; r < maxRows; r++) tIdx.push(Math.round((r / Math.max(1, maxRows - 1)) * (totalT - 1)));
+
+        const cellW = 72, cellH = 42;
+        const marginL = 98, marginR = 120, marginT = 132, marginB = 74;
+        const gridW = Math.max(1, xIdx.length - 1) * cellW;
+        const gridH = Math.max(1, tIdx.length - 1) * cellH;
+        const cssW = Math.max(820, marginL + gridW + marginR);
+        const cssH = Math.max(440, marginT + gridH + marginB);
+
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        canvas.style.width = cssW + 'px';
+        canvas.style.height = cssH + 'px';
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        const originX = marginL, originY = marginT + gridH;
+        const colToX = function (k) { return originX + k * cellW; };
+        const rowToY = function (r) { return originY - r * cellH; };
+
+        ctx.fillStyle = '#f2faf1';
+        ctx.fillRect(originX, marginT, gridW, gridH);
+
+        // Top-Right Orange Summary Box (sumW = 220)
+        const sumW = 220, sumH = 54;
+        const sumX = originX + gridW - sumW + 10, sumY = 14;
+        ctx.fillStyle = '#ea580c'; ctx.fillRect(sumX, sumY, sumW, sumH);
+        ctx.strokeStyle = '#9a3412'; ctx.lineWidth = 1.5; ctx.strokeRect(sumX, sumY, sumW, sumH);
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 13px Inter, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('J+1 = ' + totalX + ' nodes in space', sumX + 14, sumY + 18);
+        ctx.fillText('N+1 = ' + totalT + ' nodes in time', sumX + 14, sumY + 38);
+
+        // Top Green Brace: J spatial intervals
+        drawCurlyBraceH(ctx, originX, originX + gridW, marginT - 18, 8, '#16a34a');
+        const topBoxText = 'J = ' + (totalX - 1) + ' spatial intervals (Δx = ' + s.dx + ' m)';
+        ctx.font = '600 12px Inter, sans-serif';
+        const topBoxW = ctx.measureText(topBoxText).width + 20;
+        const topBoxX = originX + gridW * 0.5 - topBoxW * 0.5;
+        const topBoxY = marginT - 54;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(topBoxX, topBoxY, topBoxW, 26);
+        ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 1.4; ctx.strokeRect(topBoxX, topBoxY, topBoxW, 26);
+        ctx.fillStyle = '#14532d'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(topBoxText, topBoxX + topBoxW * 0.5, topBoxY + 13);
+
+        // Right Green Brace: N time intervals
+        drawCurlyBraceV(ctx, marginT, originY, originX + gridW + 34, 8, '#16a34a');
+        ctx.save();
+        ctx.translate(originX + gridW + 78, marginT + gridH * 0.5);
+        ctx.rotate(-Math.PI / 2);
+        const rightBoxText = 'N = ' + (totalT - 1) + ' time intervals (Δt = ' + s.dtMin + ' min)';
+        ctx.font = '600 12px Inter, sans-serif';
+        const rightBoxW = ctx.measureText(rightBoxText).width + 20;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-rightBoxW * 0.5, -13, rightBoxW, 26);
+        ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 1.4; ctx.strokeRect(-rightBoxW * 0.5, -13, rightBoxW, 26);
+        ctx.fillStyle = '#14532d'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(rightBoxText, 0, 0);
+        ctx.restore();
+
+        // Grid Lines
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.1;
+        for (let k = 0; k < xIdx.length; k++) {
+          const x = colToX(k); ctx.beginPath(); ctx.moveTo(x, marginT); ctx.lineTo(x, originY); ctx.stroke();
+        }
+        for (let r = 0; r < tIdx.length; r++) {
+          const y = rowToY(r); ctx.beginPath(); ctx.moveTo(originX, y); ctx.lineTo(originX + gridW, y); ctx.stroke();
+        }
+
+        // Nodes & Axis Labels (ending at j=J and n=N)
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        for (let k = 0; k < xIdx.length; k++) {
+          const j = xIdx[k], x = colToX(k);
+          ctx.fillStyle = '#1e293b'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.fillText(j === totalX - 1 ? 'j=J (' + j + ')' : 'j=' + j, x, originY + 12);
+        }
+        for (let r = 0; r < tIdx.length; r++) {
+          const n = tIdx[r], y = rowToY(r);
+          ctx.fillStyle = '#1e293b'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+          ctx.fillText(n === totalT - 1 ? 'n=N (' + n + ')' : 'n=' + n, originX - 12, y);
+        }
+
+        for (let r = 0; r < tIdx.length; r++) {
+          const n = tIdx[r], y = rowToY(r);
+          for (let k = 0; k < xIdx.length; k++) {
+            const j = xIdx[k], x = colToX(k);
+            ctx.beginPath();
+            ctx.arc(x, y, 5, 0, Math.PI * 2);
+            ctx.fillStyle = n === 0 ? '#0ea5e9' : (j === 0 ? '#9333ea' : (j === totalX - 1 ? '#14b8a6' : '#facc15'));
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.2; ctx.stroke();
+          }
+        }
+      }
+
+      // =========================================================================
+      // 11. RESULTS TABLE & CSV EXPORT
+      // =========================================================================
+      function renderResultsTable() {
+        const mat = tableMode === 'Q' ? sol.Q : sol.H;
+        const unit = tableMode === 'Q' ? 'm³/s' : 'm';
+        const dec = tableMode === 'Q' ? 2 : 3;
+
+        els.tableMeta.textContent = 'Showing ' + (tableMode === 'Q' ? 'Discharge Q' : 'Water Depth h') + ' (' + unit + ') for ' + sol.totalX + ' nodes (x₀ to x_' + sol.J + ') × ' + sol.totalT + ' time levels (t₀ to t_' + sol.N + ')';
+
+        let headHtml = '<tr><th class="sticky-corner bg-slate-100 text-slate-700 font-semibold py-2 px-3 border-b border-r border-slate-200 text-left">Time (min)</th>';
+        for (let j = 0; j < sol.totalX; j++) {
+          headHtml += '<th class="sticky-header bg-slate-100 text-slate-700 font-semibold py-2 px-3 border-b border-r border-slate-200">x<sub>' + j + '</sub> (' + sol.xCoords[j] + 'm)</th>';
+        }
+        headHtml += '</tr>';
+        els.resultsThead.innerHTML = headHtml;
+
+        const frag = document.createDocumentFragment();
+        for (let n = 0; n < sol.totalT; n++) {
+          const tr = document.createElement('tr');
+          tr.className = n === 0 ? 'bg-sky-50/50' : 'hover:bg-ocean-50/40';
+          const tdT = document.createElement('td');
+          tdT.className = 'sticky-col bg-slate-50 font-semibold text-slate-700 py-1.5 px-3 border-r border-slate-200 text-left';
+          tdT.textContent = sol.timesMin[n].toFixed(1);
+          tr.appendChild(tdT);
+
+          for (let j = 0; j < sol.totalX; j++) {
+            const td = document.createElement('td');
+            td.className = 'py-1.5 px-3 border-r border-slate-100 text-slate-700';
+            td.textContent = mat[n][j].toFixed(dec);
+            tr.appendChild(td);
+          }
+          frag.appendChild(tr);
+        }
+        els.resultsTbody.innerHTML = '';
+        els.resultsTbody.appendChild(frag);
+      }
+
+      // =========================================================================
+      // 11B. COMPLETE TEXTBOOK PDF REPORT GENERATOR (A4 PORTRAIT, jsPDF)
+      // =========================================================================
+      function getSchemeTitle(scheme) {
+        if (scheme === 'preissmann') return 'Preissmann 4-Point Implicit Box Scheme';
+        if (scheme === 'abbott_ionescu') return 'Abbott-Ionescu 6-Point Staggered Implicit Scheme';
+        if (scheme === 'lax_friedrichs') return 'Lax-Friedrichs Explicit Conservative Scheme';
+        return 'MUSCL-HLL 2nd-Order TVD FVM (SSP-RK2)';
+      }
+
+      function getDownstreamBcLabel(bc) {
+        if (bc === 'normal_depth') return 'Normal Depth Rating Curve at x_J = L';
+        if (bc === 'zero_grad') return 'Zero-Gradient Outflow (dQ/dx|_J = 0 => Q_J = Q_{J-1})';
+        return 'Fixed Downstream Depth (h_J = h0)';
+      }
+
+      /**
+       * Renders Page 2 textbook mathematical formulation, active numerical stencil,
+       * parameter setup, and a concrete worked numerical step at (j=1, n=0 -> n=1)
+       * onto a high-DPI (2.5x) offscreen canvas for crisp A4 PDF inclusion.
+       */
+      function renderFormulasAndStepsCanvas(s) {
+        const dpr = 2.5;
+        const W = 760;
+        const H = 980;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        function drawCard(y, h, title, accent, bg) {
+          ctx.fillStyle = bg || '#f8fafc';
+          ctx.fillRect(0, y, W, h);
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(0.6, y + 0.6, W - 1.2, h - 1.2);
+          ctx.fillStyle = accent || '#0369a1';
+          ctx.fillRect(0, y, 4.5, h);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '700 12.5px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText(title, 14, y + 10);
+        }
+
+        // 1. Governing 1D Saint-Venant Equations
+        drawCard(4, 128, '1. Governing 1D Saint-Venant Equations (Fully Dynamic Wave)', '#0369a1', '#f8fafc');
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'italic 14.5px Georgia, "Times New Roman", serif';
+        ctx.fillText('Continuity:   ∂A/∂t + ∂Q/∂x = 0      (with A = (b + z·h)h,  T = b + 2z·h)', 20, 38);
+        ctx.fillText('Momentum:   ∂Q/∂t + ∂(Q²/A)/∂x + gA·(∂h/∂x) = gA·(S₀ − S_f)', 20, 66);
+        ctx.fillStyle = '#075985';
+        ctx.font = '600 11.5px "JetBrains Mono", monospace';
+        ctx.fillText('Friction Slope:  S_f = Q|Q| / K²,   K = (1/n)·A·R^(2/3),   R = A / (b + 2h√(1+z²))', 20, 100);
+
+        // 2. Active Numerical Scheme Discretization & Stencil Diagram
+        drawCard(144, 290, '2. Active Numerical Scheme: ' + getSchemeTitle(s.scheme), '#4f46e5', '#eef2ff');
+        ctx.fillStyle = '#1e1b4b';
+        ctx.font = '600 11.5px "JetBrains Mono", monospace';
+        if (s.scheme === 'preissmann') {
+          ctx.fillText('Time Derivative:   ∂f/∂t ≈ [(f_j^(n+1) + f_(j+1)^(n+1)) − (f_j^n + f_(j+1)^n)] / (2Δt)', 18, 176);
+          ctx.fillText('Space Derivative:  ∂f/∂x ≈ θ(f_(j+1)^(n+1) − f_j^(n+1))/Δx + (1−θ)(f_(j+1)^n − f_j^n)/Δx', 18, 198);
+          ctx.fillText('Box Average:       f_avg = (θ/2)(f_j^(n+1) + f_(j+1)^(n+1)) + ((1−θ)/2)(f_j^n + f_(j+1)^n)', 18, 220);
+          ctx.fillText('Time Weight:       θ = ' + s.theta.toFixed(2) + ' ∈ [0.5, 1.0]  |  Solved via Newton-Raphson', 18, 242);
+        } else if (s.scheme === 'abbott_ionescu') {
+          ctx.fillText('Staggered Grid:    Alternating Q-nodes (x_j) and h-nodes (x_(j+1/2))', 18, 176);
+          ctx.fillText('Continuity (h):    T·(h^(n+1) − h^n)/Δt + θ(Q_R^(n+1)−Q_L^(n+1))/Δx + (1−θ)(Q_R^n−Q_L^n)/Δx = 0', 18, 198);
+          ctx.fillText('Momentum (Q):      (Q^(n+1)−Q^n)/Δt + conv + gA·[θ(h_R^(n+1)−h_L^(n+1))/Δx + ...] = gA(S₀−S_f)', 18, 220);
+          ctx.fillText('Time Weight:       θ = ' + s.theta.toFixed(2) + ' ∈ [0.5, 1.0]  |  Scalar Double-Sweep TDMA', 18, 242);
+        } else if (s.scheme === 'lax_friedrichs') {
+          ctx.fillText('Spatial Average:   U_avg = (U_(j−1)^n + U_(j+1)^n) / 2,   U = [A, Q]^T', 18, 176);
+          ctx.fillText('Continuity:        A_j^(n+1) = (A_(j−1)^n + A_(j+1)^n)/2 − (Δt/2Δx)(Q_(j+1)^n − Q_(j−1)^n)', 18, 198);
+          ctx.fillText('Momentum:          Q_j^(n+1) = Q_avg − (Δt/2Δx)(F2_(j+1)^n − F2_(j−1)^n) + Δt·gA_avg(S₀−S_f)', 18, 220);
+          ctx.fillText('Stability:         Explicit CFL = (|V| + √(gA/T))·(Δt/Δx) ≤ 0.9 (auto sub-stepping)', 18, 242);
+        } else {
+          ctx.fillText('MUSCL Linear Slope: U_L = U_j + 0.5·minmod(ΔU_-, ΔU_+),  U_R = U_(j+1) − 0.5·minmod(...)', 18, 176);
+          ctx.fillText('HLL Riemann Flux:   F* = [S_R F(U_L) − S_L F(U_R) + S_L S_R (U_R − U_L)] / (S_R − S_L)', 18, 198);
+          ctx.fillText('FVM Update (RK2):   U_j^(n+1) = U_j^n − (Δt/Δx)(F*_(j+1/2) − F*_(j−1/2)) + Δt·S_j', 18, 220);
+          ctx.fillText('Stability:          2nd-Order TVD Shock-Capturing, CFL ≤ 0.85 (auto sub-stepping)', 18, 242);
+        }
+
+        // Draw clean textbook stencil diagram inside Box 2
+        const sx = 190, sy = 272, sw = 380, sh = 148;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx, sy, sw, sh);
+        ctx.strokeStyle = '#c7d2fe';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(sx, sy, sw, sh);
+
+        // Stencil axes
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(sx + 48, sy + 122); ctx.lineTo(sx + 340, sy + 122);
+        ctx.moveTo(sx + 48, sy + 122); ctx.lineTo(sx + 48, sy + 18);
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.font = '700 10.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText('n+1', sx + 40, sy + 42);
+        ctx.fillText('n', sx + 40, sy + 96);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText('j-1', sx + 115, sy + 127);
+        ctx.fillText('j', sx + 195, sy + 127);
+        ctx.fillText('j+1', sx + 275, sy + 127);
+
+        function drawDot(x, y, fill, r) {
+          ctx.beginPath(); ctx.arc(x, y, r || 6, 0, Math.PI * 2);
+          ctx.fillStyle = fill; ctx.fill();
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4; ctx.stroke();
+        }
+
+        const xL = sx + 115, xC = sx + 195, xR = sx + 275, yN = sy + 96, yN1 = sy + 42;
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3;
+        if (s.scheme === 'preissmann') {
+          ctx.strokeRect(xC, yN1, xR - xC, yN - yN1);
+          drawDot(xC, yN, '#0284c7'); drawDot(xR, yN, '#0284c7');
+          drawDot(xC, yN1, '#ea580c'); drawDot(xR, yN1, '#ea580c');
+        } else if (s.scheme === 'abbott_ionescu') {
+          ctx.beginPath();
+          ctx.moveTo(xL, yN); ctx.lineTo(xR, yN);
+          ctx.moveTo(xL, yN1); ctx.lineTo(xR, yN1);
+          ctx.moveTo(xC, yN); ctx.lineTo(xC, yN1);
+          ctx.stroke();
+          drawDot(xL, yN, '#0284c7'); drawDot(xC, yN, '#0284c7'); drawDot(xR, yN, '#0284c7');
+          drawDot(xL, yN1, '#ea580c'); drawDot(xC, yN1, '#ea580c'); drawDot(xR, yN1, '#ea580c');
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(xL, yN); ctx.lineTo(xR, yN);
+          ctx.moveTo(xC, yN); ctx.lineTo(xC, yN1);
+          ctx.stroke();
+          drawDot(xL, yN, '#0284c7'); drawDot(xC, yN, s.scheme === 'lax_friedrichs' ? '#ffffff' : '#0284c7'); drawDot(xR, yN, '#0284c7');
+          drawDot(xC, yN1, '#ea580c');
+        }
+        ctx.fillStyle = '#475569'; ctx.font = '600 9.5px Inter, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('Blue: Known (n)   Orange: Computed (n+1)', sx + 60, sy + 10);
+
+        // 3. Step 1/2/3 Parameter Setup
+        drawCard(446, 138, '3. Parameter Setup & Stability Diagnostics', '#0d9488', '#f0fdfa');
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '600 11.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText('Step 1 (Channel):  b = ' + s.b + ' m,  z = ' + s.z + ',  n = ' + s.nManning + ',  S₀ = ' + s.S0 + ',  L = ' + s.L + ' m', 18, 478);
+        ctx.fillText('Step 2 (Grid):     J+1 = ' + s.totalX + ' nodes (J = ' + s.J + ' intervals, Δx = ' + s.dx + ' m)', 18, 502);
+        ctx.fillText('                   N+1 = ' + s.totalT + ' levels (N = ' + s.N + ' intervals, Δt = ' + s.dtMin + ' min = ' + s.dtSec + ' s)', 18, 524);
+        ctx.fillText('Step 3 (Initial):  Q⁰ = ' + s.Q0.toFixed(2) + ' m³/s  =>  h₀ = ' + s.h0.toFixed(4) + ' m,  Max Fr = ' + s.maxFr.toFixed(3) + ',  Max Cr = ' + s.maxCr.toFixed(2), 18, 548);
+
+        // 4. Worked Numerical Example at node j=1, n=0 -> n=1
+        drawCard(596, 376, '4. Worked Numerical Step at Node j = 1 (x₁ = ' + s.xCoords[1] + ' m), Time Step n = 0 → n = 1', '#d97706', '#fffbeb');
+        const h1Old = s.H[0][1], q1Old = s.Q[0][1];
+        const h1New = s.H[1][1], q1New = s.Q[1][1];
+        const q0New = s.Q[1][0], h0New = s.H[1][0];
+        const A1Old = areaFromH(h1Old, s.b, s.z), A1New = areaFromH(h1New, s.b, s.z);
+        const T1New = topWidthFromH(h1New, s.b, s.z);
+        const V1New = q1New / A1New;
+        const c1New = Math.sqrt(G * A1New / T1New);
+        const Fr1New = Math.abs(V1New) / c1New;
+        const Cr1New = (Math.abs(V1New) + c1New) * s.dtSec / s.dx;
+        const K1New = conveyance(h1New, s.b, s.z, s.nManning);
+        const Sf1New = (q1New * Math.abs(q1New)) / (K1New * K1New);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '600 11.5px "JetBrains Mono", monospace';
+        let wy = 628, lh = 24;
+        ctx.fillText('1) Initial State (n = 0, t = 0.0 min):', 18, wy); wy += lh;
+        ctx.fillText('   h₁⁰ = ' + h1Old.toFixed(4) + ' m,   A₁⁰ = ' + A1Old.toFixed(2) + ' m²,   Q₁⁰ = ' + q1Old.toFixed(3) + ' m³/s', 18, wy); wy += lh;
+        ctx.fillText('2) Upstream Boundary at n = 1 (t = ' + s.timesMin[1].toFixed(1) + ' min):', 18, wy); wy += lh;
+        ctx.fillText('   Q₀¹ = ' + q0New.toFixed(3) + ' m³/s,   h₀¹ = ' + h0New.toFixed(4) + ' m', 18, wy); wy += lh;
+        ctx.fillText('3) Computed Solution at Node j = 1 (n = 1) via ' + getSchemeTitle(s.scheme) + ':', 18, wy); wy += lh;
+        ctx.fillStyle = '#075985';
+        ctx.fillText('   h₁¹ = ' + h1New.toFixed(4) + ' m,   Q₁¹ = ' + q1New.toFixed(3) + ' m³/s,   A₁¹ = ' + A1New.toFixed(2) + ' m²', 18, wy); wy += lh;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText('4) Hydraulic & Stability Verification at (x₁, t₁):', 18, wy); wy += lh;
+        ctx.fillText('   Top Width T₁¹ = b + 2z·h₁¹ = ' + T1New.toFixed(2) + ' m', 18, wy); wy += lh;
+        ctx.fillText('   Velocity V₁¹ = Q₁¹ / A₁¹ = ' + V1New.toFixed(4) + ' m/s,   Gravity Wave c = ' + c1New.toFixed(3) + ' m/s', 18, wy); wy += lh;
+        ctx.fillText('   Froude Fr₁¹ = |V₁¹| / c = ' + Fr1New.toFixed(4) + (Fr1New < 1 ? ' (Subcritical)' : ' (Supercritical)'), 18, wy); wy += lh;
+        ctx.fillText('   Courant Cr₁¹ = (|V₁¹| + c)·Δt/Δx = ' + Cr1New.toFixed(3), 18, wy); wy += lh;
+        ctx.fillText('   Friction Slope S_f = Q|Q|/K² = ' + Sf1New.toFixed(6) + ' (Bed Slope S₀ = ' + s.S0 + ')', 18, wy); wy += lh;
+        ctx.fillText('5) Downstream Boundary Condition at x_J = ' + s.L + ' m:', 18, wy); wy += lh;
+        ctx.fillText('   ' + getDownstreamBcLabel(s.downstreamBc), 18, wy);
+
+        return { dataUrl: canvas.toDataURL('image/png'), width: W, height: H };
+      }
+
+      function captureCanvasWhite(srcCanvas) {
+        const out = document.createElement('canvas');
+        out.width = srcCanvas.width;
+        out.height = srcCanvas.height;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(srcCanvas, 0, 0);
+        return { dataUrl: out.toDataURL('image/png'), width: out.width, height: out.height };
+      }
+
+      async function exportCompleteTextbookPdf() {
+        if (!sol) return;
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          els.pdfStatus.textContent = 'Error: jsPDF library failed to load (offline or blocked CDN). Please check your connection.';
+          els.pdfStatus.classList.remove('hidden');
+          return;
+        }
+
+        const wasPlaying = isPlaying;
+        const savedFrame = currentFrame;
+        isPlaying = false;
+        els.btnExportPdf.disabled = true;
+        els.btnExportPdfLabel.textContent = 'Generating A4 Textbook PDF...';
+        els.pdfStatus.textContent = 'Building pages, high-DPI figures, cross-sections, and paginated tables...';
+        els.pdfStatus.classList.remove('hidden');
+
+        await new Promise(function (r) { setTimeout(r, 40); });
+
+        try {
+          const jsPDF = window.jspdf.jsPDF;
+          const doc = new jsPDF('p', 'mm', 'a4');
+          const pageW = 210, pageH = 297, mL = 14, mR = 14, mT = 18, mB = 16;
+          const contentW = pageW - mL - mR;
+          const schemeName = getSchemeTitle(sol.scheme);
+
+          function drawHeading(num, title, yPos) {
+            doc.setFillColor(240, 247, 255);
+            doc.setDrawColor(186, 224, 253);
+            doc.roundedRect(mL, yPos, contentW, 8, 1.5, 1.5, 'FD');
+            doc.setFillColor(12, 74, 110);
+            doc.rect(mL, yPos, 2.5, 8, 'F');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(10);
+            doc.setTextColor(15, 23, 42);
+            doc.text(num + '  ' + title, mL + 5.5, yPos + 5.5);
+            return yPos + 11.5;
+          }
+
+          function drawCaption(text, yPos) {
+            doc.setFont('helvetica', 'italic');
+            doc.setFontSize(8.2);
+            doc.setTextColor(71, 85, 105);
+            const lines = doc.splitTextToSize(text, contentW);
+            doc.text(lines, pageW / 2, yPos, { align: 'center' });
+            return yPos + lines.length * 3.8 + 3;
+          }
+
+          function placeImg(imgObj, yPos, maxH) {
+            const aspect = imgObj.width / Math.max(1, imgObj.height);
+            let w = contentW, h = w / aspect;
+            if (h > maxH) { h = maxH; w = h * aspect; }
+            const x = mL + (contentW - w) / 2;
+            doc.setDrawColor(203, 213, 225);
+            doc.setLineWidth(0.25);
+            doc.addImage(imgObj.dataUrl, 'PNG', x, yPos, w, h, undefined, 'FAST');
+            doc.rect(x, yPos, w, h);
+            return yPos + h + 4;
+          }
+
+          function drawSimpleTable(headers, rows, yPos, colWidths, fontSize) {
+            const fs = fontSize || 7.8;
+            const rowH = fs * 0.72 + 1.8;
+            let y = yPos;
+
+            function drawHeaderRow() {
+              doc.setFillColor(15, 23, 42);
+              doc.rect(mL, y, contentW, rowH + 0.8, 'F');
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(fs);
+              doc.setTextColor(255, 255, 255);
+              let cx = mL;
+              for (let c = 0; c < headers.length; c++) {
+                doc.text(String(headers[c]), cx + colWidths[c] / 2, y + rowH * 0.72, { align: 'center' });
+                cx += colWidths[c];
+              }
+              y += rowH + 0.8;
+            }
+
+            drawHeaderRow();
+            doc.setFont('courier', 'normal');
+            doc.setFontSize(fs);
+
+            for (let r = 0; r < rows.length; r++) {
+              if (y + rowH > pageH - mB) {
+                doc.addPage();
+                y = mT;
+                drawHeaderRow();
+                doc.setFont('courier', 'normal');
+                doc.setFontSize(fs);
+              }
+              if (r % 2 === 1) {
+                doc.setFillColor(248, 250, 252);
+                doc.rect(mL, y, contentW, rowH, 'F');
+              }
+              doc.setDrawColor(226, 232, 240);
+              doc.setLineWidth(0.15);
+              doc.line(mL, y + rowH, mL + contentW, y + rowH);
+              doc.setTextColor(30, 41, 59);
+
+              let cx = mL;
+              for (let c = 0; c < rows[r].length; c++) {
+                const align = c === 0 ? 'left' : 'right';
+                const tx = align === 'left' ? cx + 1.5 : cx + colWidths[c] - 1.5;
+                doc.text(String(rows[r][c]), tx, y + rowH * 0.72, { align: align });
+                cx += colWidths[c];
+              }
+              y += rowH;
+            }
+            return y + 4;
+          }
+
+          // ===================================================================
+          // PAGE 1: EXECUTIVE SUMMARY, INPUT PARAMETERS & PER-SECTION PEAKS
+          // ===================================================================
+          doc.setFillColor(12, 74, 110);
+          doc.rect(0, 0, pageW, 33, 'F');
+          doc.setFillColor(2, 132, 199);
+          doc.rect(0, 33, pageW, 1.8, 'F');
+          doc.setTextColor(255, 255, 255);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(14.5);
+          doc.text('1D Saint-Venant Fully Dynamic Wave — Textbook Report', mL, 13.5);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.2);
+          doc.setTextColor(224, 242, 254);
+          doc.text(schemeName + '  |  A4 Portrait Engineering Summary', mL, 21);
+          doc.setFontSize(8);
+          doc.text('Generated: ' + new Date().toLocaleString() + '  |  Grid: (J+1)x(N+1) = ' + sol.totalX + 'x' + sol.totalT, mL, 28);
+
+          let y = 40;
+          y = drawHeading('1.', 'Channel Geometry, Grid & Simulation Input Parameters', y);
+          const T0 = topWidthFromH(sol.h0, sol.b, sol.z);
+          y = drawSimpleTable(
+            ['Parameter', 'Value', 'Parameter', 'Value'],
+            [
+              ['Active Solver', sol.scheme, 'Bed Width b / Side Slope z', sol.b + ' m / ' + sol.z],
+              ['Time Weight (theta)', sol.theta.toFixed(2), 'Initial Top Width T0', T0.toFixed(2) + ' m'],
+              ['Reach Length L / dx', sol.L + ' m / ' + sol.dx + ' m', "Manning's n / Bed Slope S0", sol.nManning + ' / ' + sol.S0],
+              ['Duration / dt', sol.durationMin + ' min / ' + sol.dtMin + ' min', 'Grid ((J+1) x (N+1))', sol.totalX + ' x ' + sol.totalT + ' (J=' + sol.J + ', N=' + sol.N + ')'],
+              ['Initial Baseflow Q0', sol.Q0.toFixed(2) + ' m3/s (h0=' + sol.h0.toFixed(3) + 'm)', 'Downstream BC (x_J = L)', getDownstreamBcLabel(sol.downstreamBc)]
+            ],
+            y, [44, 47, 45, 46], 7.4
+          );
+
+          y = drawHeading('2.', 'Key Hydraulic KPI Summary', y);
+          y = drawSimpleTable(
+            ['Hydraulic Metric', 'Result', 'Hydraulic Metric', 'Result'],
+            [
+              ['Outlet Peak Discharge (x_J)', sol.outletPeakQ.toFixed(2) + ' m3/s', 'Peak Attenuation vs Inlet', sol.attenPct.toFixed(2) + ' %'],
+              ['Outlet Time to Peak', sol.outletPeakT.toFixed(1) + ' min', 'Global Max Depth h_peak', sol.globalHPeak.toFixed(3) + ' m'],
+              ['Max Froude Number (Fr)', sol.maxFr.toFixed(3) + (sol.maxFr < 1 ? ' (Subcrit.)' : ' (Supercrit.)'), 'Max Courant Number (Cr)', sol.maxCr.toFixed(2)]
+            ],
+            y, [46, 45, 46, 45], 7.6
+          );
+
+          y = drawHeading('3.', 'Per-Section Peak Hydraulic Summary (x0 to x' + sol.J + ')', y);
+          const secRows = [];
+          for (let j = 0; j < sol.totalX; j++) {
+            let maxV = 0, maxFrJ = 0, tPk = 0, qPk = -Infinity;
+            for (let n = 0; n < sol.totalT; n++) {
+              const h = sol.H[n][j], q = sol.Q[n][j];
+              const A = areaFromH(h, sol.b, sol.z), T = topWidthFromH(h, sol.b, sol.z);
+              const v = Math.abs(q) / A, fr = v / Math.sqrt(G * A / T);
+              if (v > maxV) maxV = v;
+              if (fr > maxFrJ) maxFrJ = fr;
+              if (q > qPk) { qPk = q; tPk = sol.timesMin[n]; }
+            }
+            secRows.push([
+              'x' + j, sol.xCoords[j].toFixed(0), qPk.toFixed(2),
+              sol.sectionHPeak[j].toFixed(3), maxV.toFixed(2), maxFrJ.toFixed(3), tPk.toFixed(1)
+            ]);
+          }
+          drawSimpleTable(
+            ['Section', 'x (m)', 'Peak Q (m3/s)', 'Peak h (m)', 'Peak V (m/s)', 'Max Fr', 't_peak (min)'],
+            secRows, y, [20, 22, 30, 28, 28, 24, 30], 7.4
+          );
+
+          // ===================================================================
+          // PAGE 2: MATHEMATICAL FORMULATION, STENCIL & WORKED STEP
+          // ===================================================================
+          if (els.chkPdfFormulas.checked) {
+            doc.addPage();
+            y = mT;
+            y = drawHeading('4.', 'Mathematical Formulation, Active Stencil & Worked Numerical Step', y);
+            const fImg = renderFormulasAndStepsCanvas(sol);
+            y = placeImg(fImg, y, pageH - mB - y - 10);
+            drawCaption('Figure 1: 1D Saint-Venant PDEs, ' + schemeName + ' stencil, and live worked step at (j = 1, n = 0 -> 1).', y);
+          }
+
+          // ===================================================================
+          // PAGE 3 & 4: SPACE-TIME GRID & HYDROGRAPHS
+          // ===================================================================
+          if (els.chkPdfFigures.checked) {
+            doc.addPage();
+            y = mT;
+            y = drawHeading('5.', 'Space-Time Gridded Discretization Diagram (J+1 Nodes x N+1 Levels)', y);
+            const offGrid = document.createElement('canvas');
+            drawDiscretizationOnCanvas(offGrid, sol);
+            const gImg = { dataUrl: offGrid.toDataURL('image/png'), width: offGrid.width, height: offGrid.height };
+            y = placeImg(gImg, y, 165);
+            y = drawCaption('Figure 2: Space-time discretization grid displaying J+1 = ' + sol.totalX + ' spatial nodes (J = ' + sol.J + ' intervals) and N+1 = ' + sol.totalT + ' time levels (N = ' + sol.N + ' intervals).', y);
+
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(51, 65, 85);
+            doc.text('Stability & CFL Diagnostics: Max Courant Cr = ' + sol.maxCr.toFixed(2) + '  |  Max Froude Fr = ' + sol.maxFr.toFixed(3) + '  |  Scheme: ' + schemeName, mL, y + 6);
+
+            doc.addPage();
+            y = mT;
+            y = drawHeading('6.', 'Discharge Hydrographs Q(t) & Flow Depth Hydrographs h(t)', y);
+            const qImg = captureCanvasWhite(els.chartQ);
+            y = placeImg(qImg, y, 108);
+            y = drawCaption('Figure 3a: Routed Discharge Hydrographs Q(t) [m3/s] from inlet x0 to outlet x' + sol.J + '.', y);
+            y += 3;
+            const hImg = captureCanvasWhite(els.chartH);
+            y = placeImg(hImg, y, 108);
+            drawCaption('Figure 3b: Routed Flow Depth Hydrographs h(t) [m] from inlet x0 to outlet x' + sol.J + '.', y);
+          }
+
+          // ===================================================================
+          // PAGE 5: LONGITUDINAL PROFILE & CROSS-SECTIONAL VIEW GRID
+          // ===================================================================
+          if (els.chkPdfCrossSections.checked) {
+            doc.addPage();
+            y = mT;
+            y = drawHeading('7.', 'Longitudinal Wave Profile & Cross-Sectional View Grid (x0 to x' + sol.J + ')', y);
+            const peakFrame = Math.max(0, Math.min(sol.N, Math.round(sol.outletPeakT / sol.dtMin)));
+            drawLongitudinalProfile(peakFrame);
+            const lImg = captureCanvasWhite(els.longitudinalCanvas);
+            y = placeImg(lImg, y, 86);
+            y = drawCaption('Figure 4a: Longitudinal water-surface profile at outlet peak t = ' + sol.timesMin[peakFrame].toFixed(1) + ' min (' + verticalExag + 'x vertical exaggeration).', y);
+
+            const csCanvas = renderCompositeGridCanvas(peakFrame, 2.0);
+            const csImg = { dataUrl: csCanvas.toDataURL('image/png'), width: csCanvas.width, height: csCanvas.height };
+            y = placeImg(csImg, y + 2, pageH - mB - y - 14);
+            drawCaption('Figure 4b: Cross-Sectional View Grid (x0 to x' + sol.J + ') at t = ' + sol.timesMin[peakFrame].toFixed(1) + ' min showing Dashed: Initial h0 and Dotted: Section Peak h_peak.', y);
+          }
+
+          // ===================================================================
+          // PAGES 6+: PAGINATED COMPUTED Q & h TABLES
+          // ===================================================================
+          if (els.chkPdfTables.checked) {
+            const maxCols = 9;
+            const blocks = Math.ceil(sol.totalX / maxCols);
+
+            function appendPaginatedMatrix(secNum, titlePrefix, matrix, dec) {
+              for (let b = 0; b < blocks; b++) {
+                const jStart = b * maxCols;
+                const jEnd = Math.min(sol.totalX, jStart + maxCols);
+                doc.addPage();
+                let ty = mT;
+                const blkTxt = blocks > 1 ? ' (x' + jStart + ' to x' + (jEnd - 1) + ' — Block ' + (b + 1) + '/' + blocks + ')' : ' (x0 to x' + sol.J + ')';
+                ty = drawHeading(secNum, titlePrefix + blkTxt, ty);
+
+                const headers = ['t (min)'];
+                const nData = jEnd - jStart;
+                const timeW = 18;
+                const dataW = (contentW - timeW) / nData;
+                const widths = [timeW];
+                for (let j = jStart; j < jEnd; j++) {
+                  headers.push('x' + j);
+                  widths.push(dataW);
+                }
+
+                const rows = [];
+                for (let n = 0; n < sol.totalT; n++) {
+                  const row = [sol.timesMin[n].toFixed(1)];
+                  for (let j = jStart; j < jEnd; j++) row.push(matrix[n][j].toFixed(dec));
+                  rows.push(row);
+                }
+                drawSimpleTable(headers, rows, ty, widths, 7.2);
+              }
+            }
+
+            appendPaginatedMatrix('8.', 'Computed Discharge Table Q(x, t) [m3/s]', sol.Q, 2);
+            appendPaginatedMatrix('9.', 'Computed Flow Depth Table h(x, t) [m]', sol.H, 3);
+          }
+
+          // ===================================================================
+          // RUNNING ACADEMIC HEADER & FOOTER ON EVERY PAGE
+          // ===================================================================
+          const totalPages = doc.internal.getNumberOfPages();
+          for (let pg = 1; pg <= totalPages; pg++) {
+            doc.setPage(pg);
+            if (pg > 1) {
+              doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.3);
+              doc.line(mL, 12.5, pageW - mR, 12.5);
+              doc.setFont('helvetica', 'bold'); doc.setFontSize(7.6); doc.setTextColor(51, 65, 85);
+              doc.text('1D Saint-Venant Fully Dynamic Wave Solver — Textbook Report', mL, 10.2);
+              doc.setFont('helvetica', 'normal');
+              doc.text('Grid: ' + sol.totalX + 'x' + sol.totalT + ' (J=' + sol.J + ', N=' + sol.N + ')', pageW - mR, 10.2, { align: 'right' });
+            }
+            doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.3);
+            doc.line(mL, pageH - 11.5, pageW - mR, pageH - 11.5);
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(100, 116, 139);
+            doc.text(schemeName, mL, pageH - 7.5);
+            doc.text('Page ' + pg + ' of ' + totalPages, pageW - mR, pageH - 7.5, { align: 'right' });
+          }
+
+          doc.save('SaintVenant_FullyDynamic_TextbookReport_' + sol.scheme + '.pdf');
+          els.pdfStatus.textContent = 'PDF Report exported successfully (' + totalPages + ' pages).';
+        } catch (err) {
+          els.pdfStatus.textContent = 'Error generating PDF: ' + (err && err.message ? err.message : String(err));
+        } finally {
+          els.btnExportPdf.disabled = false;
+          els.btnExportPdfLabel.textContent = 'Export Complete Textbook PDF Report (A4 Portrait)';
+          currentFrame = savedFrame;
+          renderFrame(currentFrame);
+          isPlaying = wasPlaying;
+        }
+      }
+
+      // =========================================================================
+      // 12. EVENT WIRING & INITIALIZATION
+      // =========================================================================
+      els.btnAddBcRow.addEventListener('click', function () {
+        const rows = readBcTable();
+        const last = rows.length ? rows[rows.length - 1] : { t: 0, q: 57 };
+        els.bcTableBody.appendChild(createBcRow(last.t + 15, last.q));
+      });
+
+      els.btnSolve.addEventListener('click', runSimulation);
+      els.schemeSelect.addEventListener('change', runSimulation);
+      els.downstreamBcSelect.addEventListener('change', runSimulation);
+
+      els.btnLoadExample.addEventListener('click', function () {
+        els.schemeSelect.value = 'preissmann';
+        els.downstreamBcSelect.value = 'normal_depth';
+        els.inputL.value = '7200';
+        els.inputDx.value = '900';
+        els.inputDt.value = '2';
+        els.inputDuration.value = '180';
+        els.inputWidth.value = '60';
+        els.inputSideSlope.value = '0';
+        els.inputN.value = '0.035';
+        els.inputS0.value = '0.001';
+        els.inputTheta.value = '0.55';
+        populateBcTable(DEFAULT_BC);
+        runSimulation();
+      });
+
+      els.btnPrintReport.addEventListener('click', function () { window.print(); });
+
+      els.btnPlayPause.addEventListener('click', function () {
+        isPlaying = !isPlaying;
+        els.btnPlayPause.textContent = isPlaying ? 'Pause' : 'Play';
+      });
+      els.btnResetAnim.addEventListener('click', function () {
+        currentFrame = 0;
+        renderFrame(0);
+      });
+      els.btnStepBack.addEventListener('click', function () {
+        isPlaying = false; els.btnPlayPause.textContent = 'Play';
+        currentFrame = Math.max(0, Math.round(currentFrame) - 1);
+        renderFrame(currentFrame);
+      });
+      els.btnStepFwd.addEventListener('click', function () {
+        isPlaying = false; els.btnPlayPause.textContent = 'Play';
+        currentFrame = Math.min(sol.N, Math.round(currentFrame) + 1);
+        renderFrame(currentFrame);
+      });
+      els.timeScrubber.addEventListener('input', function () {
+        isPlaying = false; els.btnPlayPause.textContent = 'Play';
+        currentFrame = parseInt(els.timeScrubber.value, 10) || 0;
+        renderFrame(currentFrame);
+      });
+      els.speedSelect.addEventListener('change', function () {
+        speedMult = parseFloat(els.speedSelect.value) || 1.0;
+      });
+
+      els.chkShowH0.addEventListener('change', function () {
+        showH0 = els.chkShowH0.checked;
+        renderFrame(currentFrame);
+      });
+      els.chkShowHpeak.addEventListener('change', function () {
+        showHpeak = els.chkShowHpeak.checked;
+        renderFrame(currentFrame);
+      });
+      els.chkUniformY.addEventListener('change', function () {
+        uniformY = els.chkUniformY.checked;
+        renderFrame(currentFrame);
+      });
+
+      els.exagSlider.addEventListener('input', function () {
+        verticalExag = parseInt(els.exagSlider.value, 10) || 10;
+        els.exagReadout.textContent = verticalExag + 'x';
+        drawLongitudinalProfile(Math.round(currentFrame));
+      });
+
+      els.btnDownloadGridPng.addEventListener('click', function () {
+        if (!sol) return;
+        const c = renderCompositeGridCanvas(Math.round(currentFrame), 2.0);
+        c.toBlob(function (b) { if (b) triggerDownload(b, 'cross_sectional_grid_n' + Math.round(currentFrame) + '.png'); }, 'image/png');
+      });
+
+      els.btnExportGridGif.addEventListener('click', exportGridGif);
+
+      els.btnDownloadDiscretizationPng.addEventListener('click', function () {
+        if (!sol) return;
+        els.discretizationCanvas.toBlob(function (b) { if (b) triggerDownload(b, 'space_time_discretization_grid.png'); }, 'image/png');
+      });
+
+      els.btnExportPdf.addEventListener('click', exportCompleteTextbookPdf);
+
+      els.btnTabQ.addEventListener('click', function () {
+        tableMode = 'Q';
+        els.btnTabQ.className = 'px-2.5 py-1 rounded-md bg-white text-ocean-800 shadow-xs';
+        els.btnTabH.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+        renderResultsTable();
+      });
+      els.btnTabH.addEventListener('click', function () {
+        tableMode = 'H';
+        els.btnTabH.className = 'px-2.5 py-1 rounded-md bg-white text-ocean-800 shadow-xs';
+        els.btnTabQ.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+        renderResultsTable();
+      });
+
+      els.btnExportCsv.addEventListener('click', function () {
+        if (!sol) return;
+        const mat = tableMode === 'Q' ? sol.Q : sol.H;
+        const header = ['Time (min)'].concat(sol.xCoords.map(function (x, j) { return 'x' + j + ' (' + x + 'm)'; })).join(',');
+        const lines = [header];
+        for (let n = 0; n < sol.totalT; n++) {
+          lines.push([sol.timesMin[n].toFixed(2)].concat(mat[n].map(function (v) { return v.toFixed(4); })).join(','));
+        }
+        triggerDownload(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), 'saint_venant_' + tableMode + '_' + sol.scheme + '.csv');
+      });
+
+      window.addEventListener('resize', function () {
+        if (sol) {
+          drawHydrographCharts();
+          renderFrame(currentFrame);
+        }
+      });
+
+      // Auto-run default Preissmann simulation on load
+      populateBcTable(DEFAULT_BC);
+      runSimulation();
+    })();
+  </script>
+</body>
+</html>

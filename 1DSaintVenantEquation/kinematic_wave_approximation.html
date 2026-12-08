@@ -2784,7 +2784,7 @@
         ctx.fillText('Calculated Discharge', legX + 34, legY + 66);
 
         // Top-Right Summary Box
-        const sumW = 200;
+        const sumW = 220;
         const sumH = 54;
         const sumX = originX + gridW - sumW + 10;
         const sumY = 14;
@@ -2798,12 +2798,12 @@
         ctx.font = '700 13px Inter, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText('J = ' + totalX + ' nodes in space', sumX + 14, sumY + 18);
-        ctx.fillText('N = ' + totalT + ' nodes in time', sumX + 14, sumY + 38);
+        ctx.fillText('J+1 = ' + totalX + ' nodes in space', sumX + 14, sumY + 18);
+        ctx.fillText('N+1 = ' + totalT + ' nodes in time', sumX + 14, sumY + 38);
 
         // Top Green Brace
         drawCurlyBraceH(ctx, originX, originX + gridW, marginT - 18, 8, '#16a34a');
-        const topBoxText = '(J − 1) = ' + (totalX - 1) + ' spatial intervals (Δx = ' + sol.params.dx + ' m)';
+        const topBoxText = 'J = ' + (totalX - 1) + ' spatial intervals (Δx = ' + sol.params.dx + ' m)';
         ctx.font = '600 12px Inter, sans-serif';
         const topBoxW = ctx.measureText(topBoxText).width + 20;
         const topBoxX = Math.max(legX + legW + 14, originX + gridW * 0.5 - topBoxW * 0.5);
@@ -2823,7 +2823,7 @@
         ctx.save();
         ctx.translate(originX + gridW + 78, marginT + gridH * 0.5);
         ctx.rotate(-Math.PI / 2);
-        const rightBoxText = '(N − 1) = ' + (totalT - 1) + ' time intervals (Δt = ' + sol.params.dt + ' ' + sol.params.timeUnit + ')';
+        const rightBoxText = 'N = ' + (totalT - 1) + ' time intervals (Δt = ' + sol.params.dt + ' ' + sol.params.timeUnit + ')';
         ctx.font = '600 12px Inter, sans-serif';
         const rightBoxW = ctx.measureText(rightBoxText).width + 20;
         ctx.fillStyle = '#ffffff';

@@ -192,13 +192,13 @@
             <!-- Downstream Boundary Condition (Required for 2nd-Order Parabolic PDE) -->
             <div>
               <label for="downstreamBcSelect" class="block text-xs font-semibold text-slate-700 mb-1">
-                Downstream Boundary Condition (x<sub>J&minus;1</sub> = L)
+                Downstream Boundary Condition (x<sub>J</sub> = L)
               </label>
               <select id="downstreamBcSelect"
                 class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-ocean-500 focus:border-ocean-500">
-                <option value="zero_grad" selected>Zero-Gradient Outflow (&part;Q/&part;x = 0 &rArr; Q<sub>J&minus;1</sub> = Q<sub>J&minus;2</sub>)</option>
-                <option value="kinematic">Kinematic / Zero-Diffusion Outflow (&part;&sup2;Q/&part;x&sup2; = 0)</option>
-                <option value="fixed_q">Fixed Downstream Discharge (Q<sub>J&minus;1</sub> = Q<sup>0</sup>)</option>
+                <option value="zero_grad" selected>Zero-Gradient Outflow (&part;Q/&part;x|_J = 0 &rArr; Q_J = Q_{J-1})</option>
+                <option value="kinematic">Kinematic / Zero-Diffusion Outflow (&part;&sup2;Q/&part;x&sup2;|_J = 0)</option>
+                <option value="fixed_q">Fixed Downstream Discharge (Q_J = Q⁰)</option>
               </select>
             </div>
 
@@ -371,7 +371,7 @@
           </div>
 
           <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
-            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Grid (J &times; N)</div>
+            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Grid ((J+1) &times; (N+1))</div>
             <div id="kpiGridSize" class="text-lg font-bold font-mono tabular-nums text-slate-900 mt-1">--</div>
             <div id="kpiGridMeta" class="text-[11px] text-slate-400 mt-0.5">&Delta;t = -- s</div>
           </div>
@@ -428,7 +428,7 @@
           <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Computed Discharge Table (m&sup3;/s)</h2>
-              <p id="tableMeta" class="text-[11px] text-slate-500 mt-0.5">All section points from x<sub>0</sub> to x<sub>J-1</sub></p>
+              <p id="tableMeta" class="text-[11px] text-slate-500 mt-0.5">All section points from x<sub>0</sub> to x<sub>J</sub></p>
             </div>
 
             <div class="flex items-center gap-2.5 flex-wrap">
@@ -583,7 +583,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
           <div>
             <h3 class="text-xs sm:text-sm font-semibold text-slate-800 uppercase tracking-wider">
-              Animated Cross-Sectional View Grid (x<sub>0</sub> to x<sub>J&minus;1</sub>)
+              Animated Cross-Sectional View Grid (x<sub>0</sub> to x<sub>J</sub>)
             </h3>
             <p class="text-[11px] text-slate-500 mt-0.5">
               Synchronized rectangular channel sections (Width B = <span id="csWidthReadout" class="font-mono font-semibold text-slate-700">--</span> m, Bank Height = <span id="csBankReadout" class="font-mono font-semibold text-slate-700">--</span> m) &bull; Dashed: Initial y<sub>0</sub> &bull; Dotted: Section Peak y<sub>peak</sub>
@@ -686,7 +686,7 @@
             Export Complete Diffusive Wave Textbook PDF Report (A4 Portrait)
           </h2>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Generates a formatted multi-page A4 textbook PDF containing all Hydraulic &amp; Grid Inputs, Upstream &amp; Downstream Boundary Conditions, Governing Diffusive Wave PDE &amp; TDMA Formulation, Worked Step-by-Step Numerical Example (c<sub>k</sub>, D, C<sub>j</sub>, r<sub>j</sub>, Pe<sub>j</sub>), Key Outputs &amp; Stability Diagnostics, Space-Time Gridded Discretization, Discharge Hydrographs, Longitudinal Water-Level Profiles, Channel Cross-Sections (x<sub>0</sub> to x<sub>J&minus;1</sub>), and the Complete Paginated Discharge Table.
+            Generates a formatted multi-page A4 textbook PDF containing all Hydraulic &amp; Grid Inputs, Upstream &amp; Downstream Boundary Conditions, Governing Diffusive Wave PDE &amp; TDMA Formulation, Worked Step-by-Step Numerical Example (c<sub>k</sub>, D, C<sub>j</sub>, r<sub>j</sub>, Pe<sub>j</sub>), Key Outputs &amp; Stability Diagnostics, Space-Time Gridded Discretization, Discharge Hydrographs, Longitudinal Water-Level Profiles, Channel Cross-Sections (x<sub>0</sub> to x<sub>J</sub>), and the Complete Paginated Discharge Table.
           </p>
           <p id="pdfStatusMsg" class="text-xs text-amber-300 font-mono hidden pt-1"></p>
         </div>
@@ -898,9 +898,9 @@
       }
 
       function getDownstreamBcLabel(bcType) {
-        if (bcType === 'zero_grad') return 'Zero-Gradient (dQ/dx = 0)';
-        if (bcType === 'kinematic') return 'Kinematic / Zero-Diffusion (d²Q/dx² = 0)';
-        return 'Fixed Downstream Discharge (Q_L = Q0)';
+        if (bcType === 'zero_grad') return 'Zero-Gradient (dQ/dx|_J = 0 => Q_J = Q_{J-1})';
+        if (bcType === 'kinematic') return 'Kinematic / Zero-Diffusion (d²Q/dx²|_J = 0)';
+        return 'Fixed Downstream Discharge (Q_J = Q0)';
       }
 
       function updateFormulaHeader() {
@@ -3054,7 +3054,7 @@
         ctx.fillText('Calculated Interior Node', legX + 34, legY + 86);
 
         // Top-Right Summary Box
-        const sumW = 200;
+        const sumW = 220;
         const sumH = 54;
         const sumX = originX + gridW - sumW + 10;
         const sumY = 14;
@@ -3068,12 +3068,12 @@
         ctx.font = '700 13px Inter, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText('J = ' + totalX + ' nodes in space', sumX + 14, sumY + 18);
-        ctx.fillText('N = ' + totalT + ' nodes in time', sumX + 14, sumY + 38);
+        ctx.fillText('J+1 = ' + totalX + ' nodes in space', sumX + 14, sumY + 18);
+        ctx.fillText('N+1 = ' + totalT + ' nodes in time', sumX + 14, sumY + 38);
 
         // Top Green Brace
         drawCurlyBraceH(ctx, originX, originX + gridW, marginT - 18, 8, '#16a34a');
-        const topBoxText = '(J − 1) = ' + (totalX - 1) + ' spatial intervals (Δx = ' + sol.params.dx + ' m)';
+        const topBoxText = 'J = ' + (totalX - 1) + ' spatial intervals (Δx = ' + sol.params.dx + ' m)';
         ctx.font = '600 12px Inter, sans-serif';
         const topBoxW = ctx.measureText(topBoxText).width + 20;
         const topBoxX = Math.max(legX + legW + 14, originX + gridW * 0.5 - topBoxW * 0.5);
@@ -3093,7 +3093,7 @@
         ctx.save();
         ctx.translate(originX + gridW + 78, marginT + gridH * 0.5);
         ctx.rotate(-Math.PI / 2);
-        const rightBoxText = '(N − 1) = ' + (totalT - 1) + ' time intervals (Δt = ' + sol.params.dt + ' ' + sol.params.timeUnit + ')';
+        const rightBoxText = 'N = ' + (totalT - 1) + ' time intervals (Δt = ' + sol.params.dt + ' ' + sol.params.timeUnit + ')';
         ctx.font = '600 12px Inter, sans-serif';
         const rightBoxW = ctx.measureText(rightBoxText).width + 20;
         ctx.fillStyle = '#ffffff';
@@ -3543,7 +3543,7 @@
         ctx.font = '11.8px "JetBrains Mono", monospace';
         ctx.textBaseline = 'top';
         ctx.fillText('α = (' + p.n + ' × ' + p.B + '^(2/3) / √' + p.S0 + ')^0.6 = ' + sol.alpha.toFixed(5) + '   |   Max D = ' + sol.maxD.toFixed(2) + ' m²/s', 16, 164);
-        ctx.fillText('Grid: J = ' + sol.J + ' sections (Δx = ' + p.dx + ' m),  N = ' + (sol.Nt + 1) + ' levels (Δt = ' + sol.dt_sec.toFixed(1) + ' s)', 16, 186);
+        ctx.fillText('Grid: J+1 = ' + sol.J + ' nodes (J = ' + (sol.J - 1) + ', Δx = ' + p.dx + ' m),  N+1 = ' + (sol.Nt + 1) + ' levels (N = ' + sol.Nt + ', Δt = ' + sol.dt_sec.toFixed(1) + ' s)', 16, 186);
         ctx.fillText('C_j = c_(k,j)(Δt/Δx),   r_j = D_j(Δt/Δx²),   Pe_j = C_j / r_j   |   D/S BC: ' + getDownstreamBcLabel(p.downstreamBc), 16, 208);
 
         // --- STEP 3: Active Discretization & TDMA ---
@@ -3861,11 +3861,11 @@
             head: [['Parameter', 'Value', 'Parameter', 'Value']],
             body: [
               ['Numerical Scheme', getSchemeMeta(p.scheme).short, 'Top / Channel Width, B', p.B + ' m'],
-              ['Downstream BC (x_J-1)', getDownstreamBcLabel(p.downstreamBc), 'Channel Length, L', p.L + ' m'],
+              ['Downstream BC (x_J = L)', getDownstreamBcLabel(p.downstreamBc), 'Channel Length, L', p.L + ' m'],
               ['Space Step, dx', p.dx + ' m', 'Bed Slope, S0', p.S0 + ' m/m'],
               ['Time Step, dt', p.dt + ' ' + p.timeUnit + ' (' + sol.dt_sec.toFixed(1) + ' s)', "Manning's Roughness, n", String(p.n)],
               ['Simulation Runtime', p.runtime + ' ' + p.timeUnit, 'Rating Parameter, alpha', sol.alpha.toFixed(5) + ' (beta = 0.60)'],
-              ['Initial Condition, Q0', p.Q0 + ' m3/s', 'Grid Size (J x N)', sol.J + ' sections x ' + (sol.Nt + 1) + ' steps']
+              ['Initial Condition, Q0', p.Q0 + ' m3/s', 'Grid ((J+1) x (N+1))', sol.J + ' nodes x ' + (sol.Nt + 1) + ' levels']
             ]
           });
           y = doc.lastAutoTable.finalY + 7;
