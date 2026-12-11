@@ -22,161 +22,384 @@
 		html, body {
 			height: 100%;
 			margin: 0;
+			padding: 0;
+			overflow: hidden;
 		}
-		body { 
-			padding: 0; 
-			margin: 0; 
-			} 
-		#map { 
-			height: 100%; 
-			width: 100vw;
-			cursor: crosshair;			
-			}
-		#info_text{
-			color: #000000; 
+		#map {
+			height: 100%;
+			width: 100%;
+			cursor: crosshair;
+		}
+		#info_text {
+			color: #000000;
 			font-weight: bold;
-			background-color: rgb(255 255 255 / 0.5); 
-			padding: 2px;
-			}
-			
-		/* Side Panel */
-		#sidebar {
-			position: absolute;
-			top: 10px;
-			left: 10px;
-			width: 80vw;
-			
-			background-color: rgb(255 255 255 / 0.9);
-			border-radius: 6px;
-			box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-			z-index: 1000;
-			transition: transform 0.3s ease;
+			background-color: rgb(255 255 255 / 0.7);
+			padding: 2px 6px;
+			border-radius: 4px;
 		}
 
-		#sidebar.collapsed {
-			transform: translateX(-80vw);
+		/* Bottom Panel */
+		#bottomPanel {
+			position: fixed;
+			bottom: 0;
+			left: 50%;
+			width: min(1060px, calc(100vw - 24px));
+			max-height: 58vh;
+			background: rgba(255, 255, 255, 0.94);
+			backdrop-filter: blur(12px);
+			-webkit-backdrop-filter: blur(12px);
+			border: 1px solid rgba(15, 23, 42, 0.1);
+			border-bottom: none;
+			border-radius: 16px 16px 0 0;
+			box-shadow: 0 -8px 30px rgba(15, 23, 42, 0.18);
+			z-index: 1000;
+			transform: translate(-50%, 0);
+			transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+			display: flex;
+			flex-direction: column;
+		}
+
+		#bottomPanel.collapsed {
+			transform: translate(-50%, 100%);
 		}
 
 		#toggleBtn {
 			position: absolute;
-			top: 10px;
-			right: -35px;
-			width: 35px;
-			height: 35px;
-			border: none;
+			bottom: 100%;
+			left: 50%;
+			transform: translateX(-50%);
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			padding: 7px 18px;
+			border: 1px solid rgba(0, 120, 168, 0.3);
+			border-bottom: none;
 			background: #0078A8;
-			color: white;
+			color: #ffffff;
 			cursor: pointer;
-			border-radius: 0 5px 5px 0;
-			font-size: 18px;
+			border-radius: 12px 12px 0 0;
+			font-size: 0.875rem;
+			font-weight: 600;
+			letter-spacing: 0.01em;
+			box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.15);
+			white-space: nowrap;
+			transition: background-color 0.2s ease;
 		}
 
-		.panel-content {
-			padding: 15px;
+		#toggleBtn:hover {
+			background: #00648d;
 		}
 
-		h3 {
-			margin-top: 0;
-			color: #333;
+		#toggleBtn .toggle-chevron {
+			transition: transform 0.3s ease;
+			font-size: 0.8rem;
 		}
 
-		.coord {
-			margin: 10px 0;
-			font-size: 15px;
+		#bottomPanel:not(.collapsed) #toggleBtn .toggle-chevron {
+			transform: rotate(180deg);
 		}
 
-		.value {
-			font-weight: bold;
+		.panel-header {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px 16px;
+			padding: 12px 18px;
+			border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+			flex-shrink: 0;
+		}
+
+		.panel-title-group {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+
+		.panel-title-group h3 {
+			margin: 0;
+			font-size: 1rem;
+			font-weight: 700;
+			color: #0f172a;
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+		}
+
+		.panel-title-group h3 i {
 			color: #0078A8;
+		}
+
+		.panel-hint {
+			font-size: 0.78rem;
+			color: #64748b;
+		}
+
+		.panel-body {
+			padding: 14px 18px 16px;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+
+		.coord-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 10px;
+			overflow: hidden;
+			box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+			height: 100%;
+		}
+
+		.coord-card-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding: 9px 14px;
+			background: linear-gradient(to right, #f8fafc, #f1f5f9);
+			border-bottom: 1px solid #e2e8f0;
+		}
+
+		.coord-card-title {
+			font-size: 0.8rem;
+			font-weight: 700;
+			color: #1e293b;
+			margin: 0;
+		}
+
+		.unit-badge {
+			font-size: 0.68rem;
+			font-weight: 600;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+			color: #0369a1;
+			background: #e0f2fe;
+			padding: 2px 8px;
+			border-radius: 999px;
+		}
+
+		.coord-table {
+			margin-bottom: 0;
+			font-size: 0.84rem;
+		}
+
+		.coord-table thead th {
+			background: #f8fafc;
+			color: #475569;
+			font-size: 0.71rem;
+			font-weight: 700;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+			padding: 0.5rem 0.85rem;
+			border-bottom: 1px solid #e2e8f0;
+			white-space: nowrap;
+		}
+
+		.coord-table tbody th,
+		.coord-table tbody td {
+			padding: 0.48rem 0.85rem;
+			vertical-align: middle;
+			border-color: #f1f5f9;
+		}
+
+		.coord-table tbody tr:last-child th,
+		.coord-table tbody tr:last-child td {
+			border-bottom: none;
+		}
+
+		.coord-table tbody tr:hover {
+			background-color: #f0f9ff;
+		}
+
+		.coord-table tbody th {
+			font-weight: 600;
+			color: #1e293b;
+			white-space: nowrap;
+		}
+
+		.coord-value {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+			font-variant-numeric: tabular-nums;
+			font-weight: 600;
+			color: #94a3b8;
+			text-align: right;
+			white-space: nowrap;
+		}
+
+		.coord-value.has-value {
+			color: #0078A8;
+		}
+
+		.batch-tool-link {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 0.78rem;
+			font-weight: 600;
+			color: #0078A8;
+			background: #f0f9ff;
+			border: 1px solid #bae6fd;
+			padding: 4px 12px;
+			border-radius: 999px;
+			text-decoration: none;
+			transition: background-color 0.2s ease, border-color 0.2s ease;
+		}
+
+		.batch-tool-link:hover {
+			background: #e0f2fe;
+			border-color: #7dd3fc;
+			color: #0369a1;
+		}
+
+		@media (max-width: 767.98px) {
+			#bottomPanel {
+				width: 100vw;
+				max-height: 62vh;
+				border-left: none;
+				border-right: none;
+				border-radius: 14px 14px 0 0;
+			}
+
+			#toggleBtn {
+				padding: 6px 14px;
+				font-size: 0.8rem;
+			}
+
+			.panel-header {
+				padding: 10px 12px;
+			}
+
+			.panel-hint {
+				display: none;
+			}
+
+			.panel-body {
+				padding: 10px 12px 14px;
+			}
+
+			.coord-card-header {
+				padding: 8px 10px;
+			}
+
+			.coord-table {
+				font-size: 0.77rem;
+			}
+
+			.coord-table thead th,
+			.coord-table tbody th,
+			.coord-table tbody td {
+				padding: 0.4rem 0.55rem;
+			}
 		}
 	</style>
 </head>
 <body>
-	<!--Div for Sidebar show Info-->
-	<div id="sidebar" class="collapsed">
-		<button id="toggleBtn">☰</button>
+	<!--Bottom Panel for Marker Coordinate Info-->
+	<div id="bottomPanel" class="collapsed">
+		<button id="toggleBtn" type="button" aria-expanded="false" aria-controls="bottomPanelBody">
+			<i class="bi bi-geo-alt-fill"></i>
+			<span>Coordinates</span>
+			<i class="bi bi-chevron-up toggle-chevron"></i>
+		</button>
 
-		<div class="panel-content small">
-		  <div>
-			<h3>Marker Location</h3>
-		  </div>
-		  <div class="table-responsive">
-			<table class="table table-hover table-sm caption-top">
-			<caption class="text-left fw-bold">Geographic Coordinate System (GCS)</caption>
-			  <thead>
-				<tr>
-				  <th scope="col">Coordinate System</th>
-				  <th scope="col">Latitude (degree)</th>
-				  <th scope="col">Longitude (degree)</th>
-				</tr>
-			  </thead>
-			  <tbody>
-				<tr>
-				  <th scope="row">WGS 1984</th>
-				  <td id="lat">--</td>
-				  <td id="lng">--</td>
-				</tr>
-				<tr>
-				  <th scope="row">Gulshan 303</th>
-				  <td id="latGul303">--</td>
-				  <td id="lngGul303">--</td>
+		<div class="panel-header">
+			<div class="panel-title-group">
+				<h3><i class="bi bi-crosshair"></i> Marker Location</h3>
+				<span class="panel-hint">Click on the map or drag the marker to update</span>
+			</div>
+			<a class="batch-tool-link" href="https://mdmanzurrahman.github.io/coordinate-conversion-tool">
+				<i class="bi bi-arrow-left-right"></i>
+				<span>Batch Coordinate Conversion Tool</span>
+			</a>
+		</div>
 
-				</tr>
-				
-				<tr>
-				  <th scope="row">Kalianpur 1937</th>
-				  <td id="latKal1937">--</td>
-				  <td id="lngKal1937">--</td>
-				</tr>
-				
-			  </tbody>
-			</table>
-		  </div>
-		  <div class="table-responsive">
-			<table class="table table-hover table-sm caption-top">
-			<caption class="text-left fw-bold">Projected Coordinate System (PCS)</caption>
-			  <thead>
-				<tr>
-				  <th scope="col">Coordinate System</th>
-				  <th scope="col">Easting (meter)</th>
-				  <th scope="col">Northing (meter)</th>
-				</tr>
-			  </thead>
-			  <tbody>
-				<tr>
-				  <th scope="row">BTM</th>
-				  <td id="eBTM">--</td>
-				  <td id="nBTM">--</td>
-				</tr>
-				
-				<tr>
-				  <th scope="row">BUTM1995</th>
-				  <td id="eBUTM1995">--</td>
-				  <td id="nBUTM1995">--</td>
+		<div id="bottomPanelBody" class="panel-body">
+			<div class="row g-3 align-items-stretch">
+				<div class="col-12 col-lg-5">
+					<div class="coord-card">
+						<div class="coord-card-header">
+							<h4 class="coord-card-title">Geographic Coordinate System (GCS)</h4>
+							<span class="unit-badge">Degree</span>
+						</div>
+						<div class="table-responsive">
+							<table class="table table-hover coord-table">
+								<thead>
+									<tr>
+										<th scope="col">Coordinate System</th>
+										<th scope="col" class="text-end">Latitude (°)</th>
+										<th scope="col" class="text-end">Longitude (°)</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr>
+										<th scope="row">WGS 1984</th>
+										<td id="lat" class="coord-value">--</td>
+										<td id="lng" class="coord-value">--</td>
+									</tr>
+									<tr>
+										<th scope="row">Gulshan 303</th>
+										<td id="latGul303" class="coord-value">--</td>
+										<td id="lngGul303" class="coord-value">--</td>
+									</tr>
+									<tr>
+										<th scope="row">Kalianpur 1937</th>
+										<td id="latKal1937" class="coord-value">--</td>
+										<td id="lngKal1937" class="coord-value">--</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
+					</div>
+				</div>
 
-				</tr>
-			
-				<tr>
-				  <th scope="row">BUTM2010</th>
-				  <td id="eBUTM2010">--</td>
-				  <td id="nBUTM2010">--</td>
-				</tr>
-				<tr>
-				  <th scope="row">UTM45N</th>
-				  <td id="eUTM45N">--</td>
-				  <td id="nUTM45N">--</td>
-				</tr>
-				<tr>
-				  <th scope="row">UTM46N</th>
-				  <td id="eUTM46N">--</td>
-				  <td id="nUTM46N">--</td>
-				</tr>
-			  </tbody>
-			</table>
-		  </div>
-		  <div>
-			<a href="https://mdmanzurrahman.github.io/coordinate-conversion-tool">Batch Coordinate Coversion Tool</a>
-		  </div>
+				<div class="col-12 col-lg-7">
+					<div class="coord-card">
+						<div class="coord-card-header">
+							<h4 class="coord-card-title">Projected Coordinate System (PCS)</h4>
+							<span class="unit-badge">Meter</span>
+						</div>
+						<div class="table-responsive">
+							<table class="table table-hover coord-table">
+								<thead>
+									<tr>
+										<th scope="col">Coordinate System</th>
+										<th scope="col" class="text-end">Easting (m)</th>
+										<th scope="col" class="text-end">Northing (m)</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr>
+										<th scope="row">BTM</th>
+										<td id="eBTM" class="coord-value">--</td>
+										<td id="nBTM" class="coord-value">--</td>
+									</tr>
+									<tr>
+										<th scope="row">BUTM1995</th>
+										<td id="eBUTM1995" class="coord-value">--</td>
+										<td id="nBUTM1995" class="coord-value">--</td>
+									</tr>
+									<tr>
+										<th scope="row">BUTM2010</th>
+										<td id="eBUTM2010" class="coord-value">--</td>
+										<td id="nBUTM2010" class="coord-value">--</td>
+									</tr>
+									<tr>
+										<th scope="row">UTM45N</th>
+										<td id="eUTM45N" class="coord-value">--</td>
+										<td id="nUTM45N" class="coord-value">--</td>
+									</tr>
+									<tr>
+										<th scope="row">UTM46N</th>
+										<td id="eUTM46N" class="coord-value">--</td>
+										<td id="nUTM46N" class="coord-value">--</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+			</div>
 		</div>
 	</div>
 	
@@ -406,22 +629,17 @@
 		});
 		
 		
-		// Collapsible sidebar
-		const sidebar = document.getElementById("sidebar");
+		// Collapsible bottom panel
+		const bottomPanel = document.getElementById("bottomPanel");
 		const toggleBtn = document.getElementById("toggleBtn");
 
-		let collapsed = true;
+		function setPanelCollapsed(isCollapsed) {
+			bottomPanel.classList.toggle("collapsed", isCollapsed);
+			toggleBtn.setAttribute("aria-expanded", String(!isCollapsed));
+		}
 
 		toggleBtn.addEventListener("click", function() {
-			collapsed = !collapsed;
-
-			if (collapsed) {
-				sidebar.classList.add("collapsed");
-				toggleBtn.innerHTML = "▶";
-			} else {
-				sidebar.classList.remove("collapsed");
-				toggleBtn.innerHTML = "☰";
-			}
+			setPanelCollapsed(!bottomPanel.classList.contains("collapsed"));
 		});
 			
 		//Convert WGS84 Lat, Lon to other coordinate systems
@@ -458,7 +676,7 @@
 			}
 		}
 		
-		//Update Sidebar Information
+		//Update Bottom Panel Information
 		function updateTableData(lat,lng){
 			let convertedCoordinates = coordinateConvert(lat, lng);
 			$('#lat').text(lat.toFixed(6));
@@ -477,6 +695,7 @@
 			$('#nUTM45N').text(convertedCoordinates.nUTM45N.toFixed(3));
 			$('#eUTM46N').text(convertedCoordinates.eUTM46N.toFixed(3));
 			$('#nUTM46N').text(convertedCoordinates.nUTM46N.toFixed(3));
+			$('.coord-value').addClass('has-value');
 		}
 		
 		//Function to Add Marker
