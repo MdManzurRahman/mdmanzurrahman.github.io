@@ -1,35 +1,41 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
 	<base target="_top">
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	
+
 	<!--CSS for Bootstrap, Bootstrap Icons, Fontawesome, Leaflet, Leaflet Locate Control, Leaflet Search -->
-	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.css" />	
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.0/css/all.min.css">
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
+		integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+		integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.css" />
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.0/css/all.min.css">
 	<link rel="stylesheet" href="css/leaflet-search.css">
-	
-	
+
+
 	<!--Favicon-->
-    <link rel="icon" type="image/x-icon" href="assets/img/favicon.ico" />
-	
+	<link rel="icon" type="image/x-icon" href="assets/img/favicon.ico" />
+
 	<!--Custom Styles-->
 	<style>
-		html, body {
+		html,
+		body {
 			height: 100%;
 			margin: 0;
 			padding: 0;
 			overflow: hidden;
 		}
+
 		#map {
 			height: 100%;
 			width: 100%;
 			cursor: crosshair;
 		}
+
 		#info_text {
 			color: #000000;
 			font-weight: bold;
@@ -52,7 +58,8 @@
 			border-bottom: none;
 			border-radius: 16px 16px 0 0;
 			box-shadow: 0 -8px 30px rgba(15, 23, 42, 0.18);
-			z-index: 1000;
+			z-index: 1100;
+			z-index: 1200;
 			transform: translate(-50%, 0);
 			transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 			display: flex;
@@ -292,9 +299,193 @@
 				padding: 0.4rem 0.55rem;
 			}
 		}
+
+		/* Left Panel (Go To by Coordinate) */
+		#leftPanel {
+			position: fixed;
+			top: 50%;
+			left: 0;
+			width: min(330px, calc(100vw - 46px));
+			max-height: 84vh;
+			background: rgba(255, 255, 255, 0.94);
+			backdrop-filter: blur(12px);
+			-webkit-backdrop-filter: blur(12px);
+			border: 1px solid rgba(15, 23, 42, 0.1);
+			border-left: none;
+			border-radius: 0 16px 16px 0;
+			box-shadow: 8px 0 30px rgba(15, 23, 42, 0.18);
+			z-index: 1101;
+			z-index: 1100;
+			transform: translate(0, -50%);
+			transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+			display: flex;
+			flex-direction: column;
+		}
+
+		#leftPanel.collapsed {
+			transform: translate(-100%, -50%);
+		}
+
+		#leftToggleBtn {
+			position: absolute;
+			left: 100%;
+			top: 50%;
+			transform: translateY(-50%);
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			padding: 16px 8px;
+			border: 1px solid rgba(0, 120, 168, 0.3);
+			border-left: none;
+			background: #0078A8;
+			color: #ffffff;
+			cursor: pointer;
+			border-radius: 0 12px 12px 0;
+			font-size: 0.875rem;
+			font-weight: 600;
+			letter-spacing: 0.01em;
+			box-shadow: 4px 0 12px rgba(0, 0, 0, 0.15);
+			white-space: nowrap;
+			writing-mode: vertical-rl;
+			text-orientation: mixed;
+			transition: background-color 0.2s ease;
+		}
+
+		#leftToggleBtn:hover {
+			background: #00648d;
+		}
+
+		#leftToggleBtn .toggle-chevron {
+			transition: transform 0.3s ease;
+			font-size: 0.8rem;
+		}
+
+		#leftPanel:not(.collapsed) #leftToggleBtn .toggle-chevron {
+			transform: rotate(180deg);
+		}
+
+		.left-panel-body {
+			padding: 14px 16px 16px;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+
+		.goto-label {
+			font-size: 0.76rem;
+			font-weight: 700;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+			color: #475569;
+			margin-bottom: 5px;
+		}
+
+		.goto-input-group .form-select,
+		.goto-input-group .form-control {
+			font-size: 0.875rem;
+			border-color: #cbd5e1;
+		}
+
+		.goto-input-group .form-select:focus,
+		.goto-input-group .form-control:focus {
+			border-color: #0078A8;
+			box-shadow: 0 0 0 0.2rem rgba(0, 120, 168, 0.18);
+		}
+
+		.goto-submit-btn {
+			background: #0078A8;
+			border-color: #0078A8;
+			color: #ffffff;
+			font-size: 0.875rem;
+			font-weight: 600;
+		}
+
+		.goto-submit-btn:hover,
+		.goto-submit-btn:focus {
+			background: #00648d;
+			border-color: #00648d;
+			color: #ffffff;
+		}
+
+		.goto-error {
+			font-size: 0.78rem;
+			color: #dc2626;
+			background: #fef2f2;
+			border: 1px solid #fecaca;
+			border-radius: 8px;
+			padding: 6px 10px;
+		}
+
+		@media (max-width: 767.98px) {
+			#leftToggleBtn {
+				padding: 12px 6px;
+				font-size: 0.8rem;
+			}
+
+			.left-panel-body {
+				padding: 12px;
+			}
+		}
 	</style>
 </head>
+
 <body>
+	<!--Left Panel for Go To by Coordinate-->
+	<div id="leftPanel" class="collapsed">
+		<button id="leftToggleBtn" type="button" aria-expanded="false" aria-controls="leftPanelBody">
+			<i class="bi bi-compass-fill"></i>
+			<span>Go To Coordinate</span>
+			<i class="bi bi-chevron-right toggle-chevron"></i>
+		</button>
+
+		<div class="panel-header">
+			<div class="panel-title-group">
+				<h3><i class="bi bi-geo"></i> Go To by Coordinate</h3>
+			</div>
+		</div>
+
+		<div id="leftPanelBody" class="left-panel-body">
+			<form id="gotoCoordForm" class="goto-input-group" novalidate>
+				<div class="mb-3">
+					<label for="coordTypeSelect" class="form-label goto-label">Coordinate System</label>
+					<select id="coordTypeSelect" class="form-select">
+						<option value="" selected>-- Select Coordinate System --</option>
+						<option value="GCS">Geographic Coordinate System (GCS)</option>
+						<option value="PCS">Projected Coordinate System (PCS)</option>
+					</select>
+				</div>
+
+				<div id="refSystemGroup" class="mb-3 d-none">
+					<label for="refSystemSelect" class="form-label goto-label">Reference System</label>
+					<select id="refSystemSelect" class="form-select">
+						<option value="" selected>-- Select Reference System --</option>
+					</select>
+				</div>
+
+				<div id="coordInputsGroup" class="d-none">
+					<div class="mb-2">
+						<label id="firstCoordLabel" for="firstCoordInput" class="form-label goto-label">Latitude
+							(°)</label>
+						<input id="firstCoordInput" type="number" step="any" class="form-control" required>
+					</div>
+					<div class="mb-3">
+						<label id="secondCoordLabel" for="secondCoordInput" class="form-label goto-label">Longitude
+							(°)</label>
+						<input id="secondCoordInput" type="number" step="any" class="form-control" required>
+					</div>
+					<div id="gotoError" class="goto-error mb-3 d-none" role="alert"></div>
+					<div class="d-flex gap-2">
+						<button type="submit" class="btn goto-submit-btn flex-grow-1">
+							<i class="bi bi-pin-map-fill me-1"></i>Drop Marker
+						</button>
+						<button id="gotoResetBtn" type="button" class="btn btn-outline-secondary btn-sm px-3">
+							Reset
+						</button>
+					</div>
+				</div>
+			</form>
+		</div>
+	</div>
+
 	<!--Bottom Panel for Marker Coordinate Info-->
 	<div id="bottomPanel" class="collapsed">
 		<button id="toggleBtn" type="button" aria-expanded="false" aria-controls="bottomPanelBody">
@@ -402,352 +593,552 @@
 			</div>
 		</div>
 	</div>
-	
+
 	<!--Div for Leaflet Map-->
 	<div id='map'></div>
 </body>
-	
-	<!--JS file for Bootstrap, jquery, proj4, leaflet, leaflet locate control, leaflet search-->
-	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
-	<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
-	<script src="https://cdn.jsdelivr.net/npm/proj4/dist/proj4.js"></script>
-	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-	<script src="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.js" charset="utf-8"></script>
-	<script src="js/leaflet-search.min.js"></script>
 
-	
-	<!--Custom Script-->
-	<script src="js/bangladesh-projections.js"></script>
-	<script type="text/javascript">
-		//Define Variable
-		let marker
-		
-		//Latlon of PaniBhaban
-		let defaultLat = 23.751304243418687;
-		let defaultLon = 90.38852600972048;
-		let defaultZoom = 7;
-		
-		let bounds = new L.LatLngBounds(new L.LatLng(19, 87), new L.LatLng(27, 93));
-			
-		//Basemaps xyz services	//https://leaflet-extras.github.io/leaflet-providers/preview/ for more basemaps
-		let lyrOSM = L.tileLayer('http://{s}.tile.osm.org/{z}/{x}/{y}.png');
-		let layerCartoDB = L.tileLayer('http://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', {
-			attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="http://cartodb.com/attributions">CartoDB</a>'
-		});//CartoDB layer names: light_all / dark_all / light_nonames / dark_nonames
-		let esriWorldGray = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-				attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
-				maxZoom: 16
-			});
-		let Esri_WorldImagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-			attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
-		});
-		let layerGoogleMap = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-			attribution: '&copy; Google',
-			maxZoom: 20
-		});
-		let layerGoogleMapSatelliteHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-			attribution: '&copy; Google',
-			maxZoom: 20
-		});
-		
-		let baseMaps = {
-			"Open Street Map": lyrOSM,
-			"CartoDB": layerCartoDB,
-			"ESRI World Gray": esriWorldGray,
-			"ESRI World Imagery": Esri_WorldImagery,
-			"Google Map": layerGoogleMap,
-			"Google Map Satellite Hybrid": layerGoogleMapSatelliteHybrid
-		};
-		
-		let overlayMaps = {
-			//put layers here
-		};
-		
-		//Defining a leaflet map object
-		let map = L.map('map', {
-				center: [defaultLat, defaultLon],
-				zoom: defaultZoom,
-				zoomControl:false, 
-				attributionControl:false,
-				layers: [layerGoogleMapSatelliteHybrid],
-				maxBounds: bounds,
-				maxBoundsViscosity: 0.1
-			})
-		//map.fitWorld();	
-		//map.fitBounds(bounds)
-		//map.fitBounds([[20, 88], [26, 92]])
-		
-		//Add Basemap to Leaflet Map
-		//map.addLayer(layerGoogleMapSatelliteHybrid);
-		
-		L.control.layers(baseMaps, overlayMaps).addTo(map);
-		
-		// Create additional Control Placing Positions
-		function addControlPlaceholders(map) {
-			let corners = map._controlCorners,
-				l = 'leaflet-',
-				container = map._controlContainer;
+<!--JS file for Bootstrap, jquery, proj4, leaflet, leaflet locate control, leaflet search-->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+	integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+	crossorigin="anonymous"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4="
+	crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/proj4/dist/proj4.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.locatecontrol/dist/L.Control.Locate.min.js" charset="utf-8"></script>
+<script src="js/leaflet-search.min.js"></script>
 
-			function createCorner(vSide, hSide) {
-				let className = l + vSide + ' ' + l + hSide;
 
-				corners[vSide + hSide] = L.DomUtil.create('div', className, container);
-			}
+<!--Custom Script-->
+<script src="js/bangladesh-projections.js"></script>
+<script type="text/javascript">
+	//Define Variable
+	let marker
 
-			//createCorner('top', 'left');
-			//createCorner('top', 'right');
-			//createCorner('bottom', 'left');
-			//createCorner('bottom', 'right');
+	//Latlon of PaniBhaban
+	let defaultLat = 23.751304243418687;
+	let defaultLon = 90.38852600972048;
+	let defaultZoom = 7;
 
-			createCorner('top', 'center');
-			createCorner('middle', 'center');
-			createCorner('middle', 'left');
-			createCorner('middle', 'right');
-			createCorner('bottom', 'center');
+	let bounds = new L.LatLngBounds(new L.LatLng(19, 87), new L.LatLng(27, 93));
+
+	//Basemaps xyz services	//https://leaflet-extras.github.io/leaflet-providers/preview/ for more basemaps
+	let lyrOSM = L.tileLayer('http://{s}.tile.osm.org/{z}/{x}/{y}.png');
+	let layerCartoDB = L.tileLayer('http://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', {
+		attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="http://cartodb.com/attributions">CartoDB</a>'
+	});//CartoDB layer names: light_all / dark_all / light_nonames / dark_nonames
+	let esriWorldGray = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+		attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+		maxZoom: 16
+	});
+	let Esri_WorldImagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+		attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+	});
+	let layerGoogleMap = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+		attribution: '&copy; Google',
+		maxZoom: 20
+	});
+	let layerGoogleMapSatelliteHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+		attribution: '&copy; Google',
+		maxZoom: 20
+	});
+
+	let baseMaps = {
+		"Open Street Map": lyrOSM,
+		"CartoDB": layerCartoDB,
+		"ESRI World Gray": esriWorldGray,
+		"ESRI World Imagery": Esri_WorldImagery,
+		"Google Map": layerGoogleMap,
+		"Google Map Satellite Hybrid": layerGoogleMapSatelliteHybrid
+	};
+
+	let overlayMaps = {
+		//put layers here
+	};
+
+	//Defining a leaflet map object
+	let map = L.map('map', {
+		center: [defaultLat, defaultLon],
+		zoom: defaultZoom,
+		zoomControl: false,
+		attributionControl: false,
+		layers: [layerGoogleMapSatelliteHybrid],
+		maxBounds: bounds,
+		maxBoundsViscosity: 0.1
+	})
+	//map.fitWorld();	
+	//map.fitBounds(bounds)
+	//map.fitBounds([[20, 88], [26, 92]])
+
+	//Add Basemap to Leaflet Map
+	//map.addLayer(layerGoogleMapSatelliteHybrid);
+
+	L.control.layers(baseMaps, overlayMaps).addTo(map);
+
+	// Create additional Control Placing Positions
+	function addControlPlaceholders(map) {
+		let corners = map._controlCorners,
+			l = 'leaflet-',
+			container = map._controlContainer;
+
+		function createCorner(vSide, hSide) {
+			let className = l + vSide + ' ' + l + hSide;
+
+			corners[vSide + hSide] = L.DomUtil.create('div', className, container);
 		}
-		addControlPlaceholders(map);
-		
-		//Adding Scale
-		L.control.scale({ position: 'bottomright' }).addTo(map);
-		
-		//Add a new zoom control explicitly set to the top right
-		L.control.zoom({
-			position: 'topright'
-		}).addTo(map);
-		
-		//Adding A Map Text
-		L.Control.textbox = L.Control.extend({
-			onAdd: function(map) {
-				let text = L.DomUtil.create('div');
-				text.id = "info_text";
-				text.innerHTML = "Created By <a href='https://mdmanzurrahman.github.io'>Manzur</a>" 
-				return text;
-			},
 
-			onRemove: function(map) {
-				// Nothing to do here
-			}
-		});
-		L.control.textbox = function(opts) { return new L.Control.textbox(opts);}
-		L.control.textbox({ position: 'bottomleft' }).addTo(map);
-		
-		//Adding Watermark Logo
-		/*
-		L.Control.Watermark = L.Control.extend({
-			onAdd: function(map) {
-				let img = L.DomUtil.create('img');
+		//createCorner('top', 'left');
+		//createCorner('top', 'right');
+		//createCorner('bottom', 'left');
+		//createCorner('bottom', 'right');
 
-				img.src = 'assets/img/favicon.ico';
-				img.style.width = '30px';
+		createCorner('top', 'center');
+		createCorner('middle', 'center');
+		createCorner('middle', 'left');
+		createCorner('middle', 'right');
+		createCorner('bottom', 'center');
+	}
+	addControlPlaceholders(map);
 
-				return img;
-			},
+	//Adding Scale
+	L.control.scale({ position: 'bottomright' }).addTo(map);
 
-			onRemove: function(map) {
-				// Nothing to do here
-			}
-		});
-		L.control.watermark = function(opts) {
-			return new L.Control.Watermark(opts);
+	//Add a new zoom control explicitly set to the top right
+	L.control.zoom({
+		position: 'topright'
+	}).addTo(map);
+
+	//Adding A Map Text
+	L.Control.textbox = L.Control.extend({
+		onAdd: function (map) {
+			let text = L.DomUtil.create('div');
+			text.id = "info_text";
+			text.innerHTML = "Created By <a href='https://mdmanzurrahman.github.io'>Manzur</a>"
+			return text;
+		},
+
+		onRemove: function (map) {
+			// Nothing to do here
 		}
-		L.control.watermark({ position: 'bottomright' }).addTo(map);
-		*/
-				
-		//Addining Location Control
-		let lc = L.control.locate({
+	});
+	L.control.textbox = function (opts) { return new L.Control.textbox(opts); }
+	L.control.textbox({ position: 'bottomleft' }).addTo(map);
+
+	//Adding Watermark Logo
+	/*
+	L.Control.Watermark = L.Control.extend({
+		onAdd: function(map) {
+			let img = L.DomUtil.create('img');
+
+			img.src = 'assets/img/favicon.ico';
+			img.style.width = '30px';
+
+			return img;
+		},
+
+		onRemove: function(map) {
+			// Nothing to do here
+		}
+	});
+	L.control.watermark = function(opts) {
+		return new L.Control.Watermark(opts);
+	}
+	L.control.watermark({ position: 'bottomright' }).addTo(map);
+	*/
+
+	//Addining Location Control
+	let lc = L.control.locate({
+		position: 'topright',
+		strings: {
+			title: "Locate"
+		},
+		locateOptions: {
+			enableHighAccuracy: true
+		},
+		markerStyle: {
+			fillColor: '#CB8427'
+		},
+		circleStyle: {
+			fillColor: '#CB8427'
+		},
+		compassStyle: {
+			fillColor: '#CB8427'
+		},
+		icon: 'bi bi-geo-alt-fill',
+		iconLoading: 'fa fa-spinner fa-spin',
+		maxZoom: 10,
+
+	}).addTo(map);
+
+	//Add Geocode Search
+	function processSearchResults(searchResults) {
+		const propName = this.options.propertyName;
+		const propLoc = this.options.propertyLoc;
+		const processedResults = {};
+		for (let location of searchResults) {
+			const locationName = this._getPath(location, propName);
+			processedResults[locationName] = L.latLng(
+				location[propLoc[0]],
+				location[propLoc[1]]
+			);
+			processedResults[locationName].__boundingBox__ = [
+				[location.boundingbox[0],
+				location.boundingbox[2]].map(parseFloat),
+				[location.boundingbox[1],
+				location.boundingbox[3]].map(parseFloat)
+			];
+		}
+		return processedResults;
+	}
+	map.addControl(
+		new L.Control.Search({
 			position: 'topright',
-			strings: {
-				title: "Locate"
+			autoCollapse: true,
+			autoResize: false,
+			autoType: false,
+			collapsed: true,
+			firstTipSubmit: true,
+			formatData: processSearchResults,
+			jsonpParam: "json_callback",
+			marker: null,
+			minLength: 2,
+			moveToLocation: function (location) {
+				map.fitBounds(location.__boundingBox__);
 			},
-			locateOptions: {
-			   enableHighAccuracy: true
-			},
-			markerStyle: {
-				fillColor: '#CB8427'
-			},
-			circleStyle: {
-				fillColor: '#CB8427'
-			},
-			compassStyle: {
-				fillColor: '#CB8427'
-			},
-			icon: 'bi bi-geo-alt-fill' ,
-			iconLoading: 'fa fa-spinner fa-spin',
-			maxZoom: 10,
+			propertyLoc: ["lat", "lon"],
+			propertyName: "display_name",
+			textPlaceholder: "Searches for a location",
+			url: "https://nominatim.openstreetmap.org/search?format=json&q={s}",
+		}))
 
-		}).addTo(map);
-		
-		//Add Geocode Search
-		function processSearchResults(searchResults) {
-			const propName = this.options.propertyName;
-			const propLoc = this.options.propertyLoc;
-			const processedResults = {};
-			for (let location of searchResults) {
-				const locationName = this._getPath(location, propName);
-				processedResults[locationName] = L.latLng(
-					location[propLoc[0]],
-					location[propLoc[1]]
-				);
-				processedResults[locationName].__boundingBox__ = [
-					[location.boundingbox[0],
-					 location.boundingbox[2]].map(parseFloat),
-					[location.boundingbox[1],
-					 location.boundingbox[3]].map(parseFloat)
-				];
-			}
-			return processedResults;
-		}
-		map.addControl(
-        new L.Control.Search({
-			position: 'topright',
-            autoCollapse: true,
-            autoResize: false,
-            autoType: false,
-            collapsed: true,
-            firstTipSubmit: true,
-            formatData: processSearchResults,
-            jsonpParam: "json_callback",
-            marker: null,
-            minLength: 2,
-            moveToLocation: function (location) {
-                map.fitBounds(location.__boundingBox__);
-            },
-            propertyLoc: ["lat", "lon"],
-            propertyName: "display_name",
-            textPlaceholder: "Searches for a location",
-            url: "https://nominatim.openstreetmap.org/search?format=json&q={s}",
-        }))
-		
-		
-		
-		// Update coordinates on mouseclick
-		map.on('click', function(e) {
-			let lat = e.latlng.lat;
-			let lng = e.latlng.lng;
-			addMarker(lat, lng);
-			updateTableData(lat,lng);
-		});
-		
-		
-		// Collapsible bottom panel
-		const bottomPanel = document.getElementById("bottomPanel");
-		const toggleBtn = document.getElementById("toggleBtn");
 
-		function setPanelCollapsed(isCollapsed) {
-			bottomPanel.classList.toggle("collapsed", isCollapsed);
-			toggleBtn.setAttribute("aria-expanded", String(!isCollapsed));
-		}
 
-		toggleBtn.addEventListener("click", function() {
-			setPanelCollapsed(!bottomPanel.classList.contains("collapsed"));
-		});
-			
-		//Convert WGS84 Lat, Lon to other coordinate systems
-		function coordinateConvert(lat, lng){
-			let latGul303 = convert_coordinate("WGS84", "GULSHAN303", lng, lat)[1];
-			let lngGul303 = convert_coordinate("WGS84", "GULSHAN303", lng, lat)[0];
-			let latKal1937= convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[1];
-			let lngKal1937= convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[0];
-			let eBTM = convert_coordinate("WGS84", "BTM", lng, lat)[0];
-			let nBTM = convert_coordinate("WGS84", "BTM", lng, lat)[1];
-			let eBUTM1995= convert_coordinate("WGS84", "BUTM1995", lng, lat)[0];
-			let nBUTM1995= convert_coordinate("WGS84", "BUTM1995", lng, lat)[1];
-			let eBUTM2010= convert_coordinate("WGS84", "BUTM2010", lng, lat)[0];
-			let nBUTM2010= convert_coordinate("WGS84", "BUTM2010", lng, lat)[1];
-			let eUTM45N= convert_coordinate("WGS84", "UTM45N", lng, lat)[0];
-			let nUTM45N= convert_coordinate("WGS84", "UTM45N", lng, lat)[1];
-			let eUTM46N= convert_coordinate("WGS84", "UTM46N", lng, lat)[0];
-			let nUTM46N= convert_coordinate("WGS84", "UTM46N", lng, lat)[1];
-			return{
-				latGul303, 
-				lngGul303, 
-				latKal1937, 
-				lngKal1937,
-				eBTM,
-				nBTM,
-				eBUTM1995,
-				nBUTM1995,
-				eBUTM2010,
-				nBUTM2010,
-				eUTM45N,
-				nUTM45N,
-				eUTM46N,
-				nUTM46N
-			}
+	// Update coordinates on mouseclick
+	map.on('click', function (e) {
+		let lat = e.latlng.lat;
+		let lng = e.latlng.lng;
+		addMarker(lat, lng);
+		updateTableData(lat, lng);
+		updateGotoInputs(lat, lng);
+	});
+
+
+	// Collapsible bottom panel
+	const bottomPanel = document.getElementById("bottomPanel");
+	const toggleBtn = document.getElementById("toggleBtn");
+
+	function setPanelCollapsed(isCollapsed) {
+		bottomPanel.classList.toggle("collapsed", isCollapsed);
+		toggleBtn.setAttribute("aria-expanded", String(!isCollapsed));
+	}
+
+	toggleBtn.addEventListener("click", function () {
+		setPanelCollapsed(!bottomPanel.classList.contains("collapsed"));
+	});
+
+	//Convert WGS84 Lat, Lon to other coordinate systems
+	function coordinateConvert(lat, lng) {
+		let latGul303 = convert_coordinate("WGS84", "GULSHAN303", lng, lat)[1];
+		let lngGul303 = convert_coordinate("WGS84", "GULSHAN303", lng, lat)[0];
+		let latKal1937 = convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[1];
+		let lngKal1937 = convert_coordinate("WGS84", "KALIANPUR1937", lng, lat)[0];
+		let eBTM = convert_coordinate("WGS84", "BTM", lng, lat)[0];
+		let nBTM = convert_coordinate("WGS84", "BTM", lng, lat)[1];
+		let eBUTM1995 = convert_coordinate("WGS84", "BUTM1995", lng, lat)[0];
+		let nBUTM1995 = convert_coordinate("WGS84", "BUTM1995", lng, lat)[1];
+		let eBUTM2010 = convert_coordinate("WGS84", "BUTM2010", lng, lat)[0];
+		let nBUTM2010 = convert_coordinate("WGS84", "BUTM2010", lng, lat)[1];
+		let eUTM45N = convert_coordinate("WGS84", "UTM45N", lng, lat)[0];
+		let nUTM45N = convert_coordinate("WGS84", "UTM45N", lng, lat)[1];
+		let eUTM46N = convert_coordinate("WGS84", "UTM46N", lng, lat)[0];
+		let nUTM46N = convert_coordinate("WGS84", "UTM46N", lng, lat)[1];
+		return {
+			latGul303,
+			lngGul303,
+			latKal1937,
+			lngKal1937,
+			eBTM,
+			nBTM,
+			eBUTM1995,
+			nBUTM1995,
+			eBUTM2010,
+			nBUTM2010,
+			eUTM45N,
+			nUTM45N,
+			eUTM46N,
+			nUTM46N
 		}
-		
-		//Update Bottom Panel Information
-		function updateTableData(lat,lng){
-			let convertedCoordinates = coordinateConvert(lat, lng);
-			$('#lat').text(lat.toFixed(6));
-			$('#lng').text(lng.toFixed(6));
-			$('#latGul303').text(convertedCoordinates.latGul303.toFixed(6));
-			$('#lngGul303').text(convertedCoordinates.lngGul303.toFixed(6));
-			$('#latKal1937').text(convertedCoordinates.latKal1937.toFixed(6));
-			$('#lngKal1937').text(convertedCoordinates.lngKal1937.toFixed(6));
-			$('#eBTM').text(convertedCoordinates.eBTM.toFixed(3));
-			$('#nBTM').text(convertedCoordinates.nBTM.toFixed(3));
-			$('#eBUTM1995').text(convertedCoordinates.eBUTM1995.toFixed(3));
-			$('#nBUTM1995').text(convertedCoordinates.nBUTM1995.toFixed(3));
-			$('#eBUTM2010').text(convertedCoordinates.eBUTM2010.toFixed(3));
-			$('#nBUTM2010').text(convertedCoordinates.nBUTM2010.toFixed(3));
-			$('#eUTM45N').text(convertedCoordinates.eUTM45N.toFixed(3));
-			$('#nUTM45N').text(convertedCoordinates.nUTM45N.toFixed(3));
-			$('#eUTM46N').text(convertedCoordinates.eUTM46N.toFixed(3));
-			$('#nUTM46N').text(convertedCoordinates.nUTM46N.toFixed(3));
-			$('.coord-value').addClass('has-value');
-		}
-		
-		//Function to Add Marker
-		function addMarker(lat, lng){
-			// First remove previously created marker if any
-			if (marker){
-				map.removeLayer(marker)
-			};
-			
-			//Add New Marker
-			marker = L.marker([lat, lng], {
-				draggable: true,
-			})
+	}
+
+	//Update Bottom Panel Information
+	function updateTableData(lat, lng) {
+		let convertedCoordinates = coordinateConvert(lat, lng);
+		$('#lat').text(lat.toFixed(6));
+		$('#lng').text(lng.toFixed(6));
+		$('#latGul303').text(convertedCoordinates.latGul303.toFixed(6));
+		$('#lngGul303').text(convertedCoordinates.lngGul303.toFixed(6));
+		$('#latKal1937').text(convertedCoordinates.latKal1937.toFixed(6));
+		$('#lngKal1937').text(convertedCoordinates.lngKal1937.toFixed(6));
+		$('#eBTM').text(convertedCoordinates.eBTM.toFixed(3));
+		$('#nBTM').text(convertedCoordinates.nBTM.toFixed(3));
+		$('#eBUTM1995').text(convertedCoordinates.eBUTM1995.toFixed(3));
+		$('#nBUTM1995').text(convertedCoordinates.nBUTM1995.toFixed(3));
+		$('#eBUTM2010').text(convertedCoordinates.eBUTM2010.toFixed(3));
+		$('#nBUTM2010').text(convertedCoordinates.nBUTM2010.toFixed(3));
+		$('#eUTM45N').text(convertedCoordinates.eUTM45N.toFixed(3));
+		$('#nUTM45N').text(convertedCoordinates.nUTM45N.toFixed(3));
+		$('#eUTM46N').text(convertedCoordinates.eUTM46N.toFixed(3));
+		$('#nUTM46N').text(convertedCoordinates.nUTM46N.toFixed(3));
+		$('.coord-value').addClass('has-value');
+	}
+
+	//Function to Add Marker
+	function addMarker(lat, lng) {
+		// First remove previously created marker if any
+		if (marker) {
+			map.removeLayer(marker)
+		};
+
+		//Add New Marker
+		marker = L.marker([lat, lng], {
+			draggable: true,
+		})
 			.addTo(map)
 			.bindPopup(`Latitude:${lat.toFixed(6)}<br>Longitude:${lng.toFixed(6)}`)
 			.openPopup();
-			
-			
-			if (marker) {
-				marker.on('dragend', function(e) {
-					lat = marker.getLatLng().lat
-					lng = marker.getLatLng().lng
-					//console.log(lat,lng)
 
-					//Update marker popup
-					marker.setLatLng(marker.getLatLng(),{draggable:true})
-						.bindPopup(`Latitude:${lat.toFixed(6)}<br>Longitude:${lng.toFixed(6)}`).update().openPopup();
-					
-					//Update Table Data
-					updateTableData(lat,lng);
-				});
-			}; 
+
+		if (marker) {
+			marker.on('dragend', function (e) {
+				lat = marker.getLatLng().lat
+				lng = marker.getLatLng().lng
+				//console.log(lat,lng)
+
+				//Update marker popup
+				marker.setLatLng(marker.getLatLng(), { draggable: true })
+					.bindPopup(`Latitude:${lat.toFixed(6)}<br>Longitude:${lng.toFixed(6)}`).update().openPopup();
+
+				//Update Table Data
+				updateTableData(lat, lng);
+				updateGotoInputs(lat, lng);
+			});
+		};
+	}
+
+	//Grab GPS Location
+	function onLocationFound(e) {
+		//console.log(e)
+		console.log("accuracy (m)", e.accuracy, "latitude", e.latlng.lat, "Longitude", e.latlng.lng)
+		//$("#deviceLat").html(e.latlng.lat)
+		//$("#deviceLon").html(e.latlng.lng)
+		deviceLat = e.latlng.lat;
+		deviceLon = e.latlng.lng;
+		deviceAcc = e.accuracy;
+		addMarker(deviceLat, deviceLon);
+		updateTableData(deviceLat, deviceLon);
+		updateGotoInputs(deviceLat, deviceLon);
+	}
+	function onLocationError(e) {
+		alert("Device location not found");
+		lc.stop();
+	}
+	map.on('locationfound', onLocationFound);
+	map.on('locationerror', onLocationError);
+
+	// Collapsible left Go To by Coordinate panel
+	const leftPanel = document.getElementById("leftPanel");
+	const leftToggleBtn = document.getElementById("leftToggleBtn");
+	const gotoCoordForm = document.getElementById("gotoCoordForm");
+	const coordTypeSelect = document.getElementById("coordTypeSelect");
+	const refSystemGroup = document.getElementById("refSystemGroup");
+	const refSystemSelect = document.getElementById("refSystemSelect");
+	const coordInputsGroup = document.getElementById("coordInputsGroup");
+	const firstCoordLabel = document.getElementById("firstCoordLabel");
+	const firstCoordInput = document.getElementById("firstCoordInput");
+	const secondCoordLabel = document.getElementById("secondCoordLabel");
+	const secondCoordInput = document.getElementById("secondCoordInput");
+	const gotoError = document.getElementById("gotoError");
+	const gotoResetBtn = document.getElementById("gotoResetBtn");
+
+	const REFERENCE_SYSTEMS = {
+		GCS: [
+			{ value: "WGS84", label: "WGS 1984" },
+			{ value: "GULSHAN303", label: "Gulshan 303" },
+			{ value: "KALIANPUR1937", label: "Kalianpur 1937" }
+		],
+		PCS: [
+			{ value: "BTM", label: "BTM" },
+			{ value: "BUTM1995", label: "BUTM1995" },
+			{ value: "BUTM2010", label: "BUTM2010" },
+			{ value: "UTM45N", label: "UTM45N" },
+			{ value: "UTM46N", label: "UTM46N" }
+		]
+	};
+
+	function setLeftPanelCollapsed(isCollapsed) {
+		leftPanel.classList.toggle("collapsed", isCollapsed);
+		leftToggleBtn.setAttribute("aria-expanded", String(!isCollapsed));
+	}
+
+	leftToggleBtn.addEventListener("click", function () {
+		setLeftPanelCollapsed(!leftPanel.classList.contains("collapsed"));
+	});
+
+	function showGotoError(message) {
+		gotoError.textContent = message;
+		gotoError.classList.remove("d-none");
+	}
+
+	function clearGotoError() {
+		gotoError.textContent = "";
+		gotoError.classList.add("d-none");
+	}
+
+	function updateGotoInputs(wgsLat, wgsLng) {
+		const coordType = coordTypeSelect.value;
+		const refSystem = refSystemSelect.value;
+		if (!coordType || !refSystem) {
+			return;
 		}
-		
-		//Grab GPS Location
-		function onLocationFound(e) {
-			//console.log(e)
-			console.log("accuracy (m)", e.accuracy, "latitude", e.latlng.lat, "Longitude", e.latlng.lng)
-			//$("#deviceLat").html(e.latlng.lat)
-			//$("#deviceLon").html(e.latlng.lng)
-			deviceLat = e.latlng.lat;
-			deviceLon = e.latlng.lng;
-			deviceAcc = e.accuracy;
-			addMarker(deviceLat, deviceLon);
-			updateTableData(deviceLat,deviceLon);
+		clearGotoError();
+		if (coordType === "GCS") {
+			if (refSystem === "WGS84") {
+				firstCoordInput.value = wgsLat.toFixed(6);
+				secondCoordInput.value = wgsLng.toFixed(6);
+			} else {
+				const converted = convert_coordinate("WGS84", refSystem, wgsLng, wgsLat);
+				firstCoordInput.value = converted[1].toFixed(6);
+				secondCoordInput.value = converted[0].toFixed(6);
+			}
+		} else {
+			const converted = convert_coordinate("WGS84", refSystem, wgsLng, wgsLat);
+			firstCoordInput.value = converted[0].toFixed(3);
+			secondCoordInput.value = converted[1].toFixed(3);
 		}
-		function onLocationError(e) {
-			alert("Device location not found");
-			lc.stop();  
+	}
+
+	function populateReferenceSystems(coordType) {
+		refSystemSelect.innerHTML = '<option value="" selected>-- Select Reference System --</option>';
+		const options = REFERENCE_SYSTEMS[coordType] || [];
+		for (const opt of options) {
+			const optionEl = document.createElement("option");
+			optionEl.value = opt.value;
+			optionEl.textContent = opt.label;
+			refSystemSelect.appendChild(optionEl);
 		}
-		map.on('locationfound', onLocationFound);
-		map.on('locationerror', onLocationError);	
-		
-	</script>
+	}
+
+	function configureCoordinateInputs(coordType) {
+		if (coordType === "GCS") {
+			firstCoordLabel.textContent = "Latitude (°)";
+			firstCoordInput.placeholder = "e.g. 23.751304";
+			secondCoordLabel.textContent = "Longitude (°)";
+			secondCoordInput.placeholder = "e.g. 90.388526";
+		} else {
+			firstCoordLabel.textContent = "Easting (m)";
+			firstCoordInput.placeholder = "e.g. 539590.000";
+			secondCoordLabel.textContent = "Northing (m)";
+			secondCoordInput.placeholder = "e.g. 626500.000";
+		}
+		firstCoordInput.value = "";
+		secondCoordInput.value = "";
+	}
+
+	coordTypeSelect.addEventListener("change", function () {
+		const coordType = coordTypeSelect.value;
+		clearGotoError();
+		coordInputsGroup.classList.add("d-none");
+		if (!coordType) {
+			refSystemGroup.classList.add("d-none");
+			refSystemSelect.innerHTML = '<option value="" selected>-- Select Reference System --</option>';
+			return;
+		}
+		populateReferenceSystems(coordType);
+		refSystemGroup.classList.remove("d-none");
+	});
+
+	refSystemSelect.addEventListener("change", function () {
+		clearGotoError();
+		if (!refSystemSelect.value) {
+			coordInputsGroup.classList.add("d-none");
+			return;
+		}
+		configureCoordinateInputs(coordTypeSelect.value);
+		coordInputsGroup.classList.remove("d-none");
+		firstCoordInput.focus();
+	});
+
+	gotoResetBtn.addEventListener("click", function () {
+		clearGotoError();
+		coordTypeSelect.value = "";
+		refSystemSelect.innerHTML = '<option value="" selected>-- Select Reference System --</option>';
+		refSystemGroup.classList.add("d-none");
+		coordInputsGroup.classList.add("d-none");
+		firstCoordInput.value = "";
+		secondCoordInput.value = "";
+	});
+
+	gotoCoordForm.addEventListener("submit", function (e) {
+		e.preventDefault();
+		clearGotoError();
+
+		const coordType = coordTypeSelect.value;
+		const refSystem = refSystemSelect.value;
+		const firstVal = parseFloat(firstCoordInput.value);
+		const secondVal = parseFloat(secondCoordInput.value);
+
+		if (!coordType || !refSystem) {
+			showGotoError("Please select both Coordinate System and Reference System.");
+			return;
+		}
+
+		if (!Number.isFinite(firstVal) || !Number.isFinite(secondVal)) {
+			showGotoError(
+				coordType === "GCS"
+					? "Please enter valid numeric Latitude and Longitude values."
+					: "Please enter valid numeric Easting and Northing values."
+			);
+			return;
+		}
+
+		if (coordType === "GCS" && (firstVal < -90 || firstVal > 90 || secondVal < -180 || secondVal > 180)) {
+			showGotoError("Latitude must be between -90° and 90°, and Longitude between -180° and 180°.");
+			return;
+		}
+
+		let wgsLat;
+		let wgsLng;
+		try {
+			if (coordType === "GCS") {
+				if (refSystem === "WGS84") {
+					wgsLat = firstVal;
+					wgsLng = secondVal;
+				} else {
+					const converted = convert_coordinate(refSystem, "WGS84", secondVal, firstVal);
+					wgsLng = converted[0];
+					wgsLat = converted[1];
+				}
+			} else {
+				const converted = convert_coordinate(refSystem, "WGS84", firstVal, secondVal);
+				wgsLng = converted[0];
+				wgsLat = converted[1];
+			}
+		} catch (err) {
+			showGotoError("Unable to convert the provided coordinates.");
+			return;
+		}
+
+		if (!Number.isFinite(wgsLat) || !Number.isFinite(wgsLng) || wgsLat < -90 || wgsLat > 90 || wgsLng < -180 || wgsLng > 180) {
+			showGotoError("Converted coordinates are outside valid WGS84 bounds.");
+			return;
+		}
+
+		addMarker(wgsLat, wgsLng);
+		updateTableData(wgsLat, wgsLng);
+		map.setView([wgsLat, wgsLng], Math.max(map.getZoom(), 13));
+	});
+
+</script>
+
 </html>
