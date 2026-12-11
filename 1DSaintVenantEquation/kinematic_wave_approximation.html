@@ -457,7 +457,7 @@
             Animated Longitudinal Water-Level Profile (Wave Propagation Along Channel)
           </h2>
           <p class="text-[11px] text-slate-500 mt-0.5">
-            Water level z<sub>water</sub>(x, t) = z<sub>bed</sub>(x) + y(x, t), where z<sub>bed</sub>(x) = S<sub>0</sub>(L &minus; x) and flow depth y = &alpha;Q<sup>&beta;</sup> / B
+            Water level z<sub>water</sub>(x, t) = z<sub>bed</sub>(x) + h(x, t), where z<sub>bed</sub>(x) = S<sub>0</sub>(L &minus; x) and flow depth h = &alpha;Q<sup>&beta;</sup> / B
           </p>
         </div>
 
@@ -538,15 +538,15 @@
       <!-- Live Hydraulic Profile Readouts -->
       <div class="px-5 py-2.5 bg-white border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
         <div class="flex items-center justify-between sm:justify-start sm:gap-2 bg-slate-50 rounded-lg px-3 py-1.5 border border-slate-200/70">
-          <span class="text-slate-500 font-medium">Upstream Depth y(0):</span>
+          <span class="text-slate-500 font-medium">Upstream Depth h(0):</span>
           <span id="hudDepthIn" class="font-mono font-bold tabular-nums text-slate-900">-- m</span>
         </div>
         <div class="flex items-center justify-between sm:justify-start sm:gap-2 bg-ocean-50/70 rounded-lg px-3 py-1.5 border border-ocean-200/70">
-          <span class="text-ocean-800 font-medium">Wave Crest y<sub>max</sub>(t):</span>
+          <span class="text-ocean-800 font-medium">Wave Crest h<sub>max</sub>(t):</span>
           <span id="hudDepthMax" class="font-mono font-bold tabular-nums text-ocean-900">-- m</span>
         </div>
         <div class="flex items-center justify-between sm:justify-start sm:gap-2 bg-slate-50 rounded-lg px-3 py-1.5 border border-slate-200/70">
-          <span class="text-slate-500 font-medium">Outlet Depth y(L):</span>
+          <span class="text-slate-500 font-medium">Outlet Depth h(L):</span>
           <span id="hudDepthOut" class="font-mono font-bold tabular-nums text-slate-900">-- m</span>
         </div>
         <div class="flex items-center justify-between sm:justify-start sm:gap-2 bg-amber-50/60 rounded-lg px-3 py-1.5 border border-amber-200/70">
@@ -570,16 +570,16 @@
               Animated Cross-Sectional View Grid (x<sub>0</sub> to x<sub>J</sub>)
             </h3>
             <p class="text-[11px] text-slate-500 mt-0.5">
-              Synchronized rectangular channel sections (Width B = <span id="csWidthReadout" class="font-mono font-semibold text-slate-700">--</span> m, Bank Height = <span id="csBankReadout" class="font-mono font-semibold text-slate-700">--</span> m) &bull; Dashed: Initial y<sub>0</sub> &bull; Dotted: Section Peak y<sub>peak</sub>
+              Synchronized rectangular channel sections (Width B = <span id="csWidthReadout" class="font-mono font-semibold text-slate-700">--</span> m, Bank Height = <span id="csBankReadout" class="font-mono font-semibold text-slate-700">--</span> m) &bull; Dashed: Initial h<sub>0</sub> &bull; Dotted: Section Peak h<sub>peak</sub>
             </p>
           </div>
           <div class="flex items-center gap-3 flex-wrap">
             <div class="flex items-center gap-3 text-[11px] font-medium text-slate-600">
               <span class="inline-flex items-center gap-1.5">
-                <span class="w-3 h-0.5 border-t-2 border-dashed border-slate-500 inline-block"></span> Initial y<sub>0</sub>
+                <span class="w-3 h-0.5 border-t-2 border-dashed border-slate-500 inline-block"></span> Initial h<sub>0</sub>
               </span>
               <span class="inline-flex items-center gap-1.5">
-                <span class="w-3 h-0.5 border-t-2 border-dotted border-amber-600 inline-block"></span> Section Peak y<sub>peak</sub>
+                <span class="w-3 h-0.5 border-t-2 border-dotted border-amber-600 inline-block"></span> Section Peak h<sub>peak</sub>
               </span>
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-sm bg-sky-500/40 border border-ocean-600 inline-block"></span> Water Surface
@@ -1767,7 +1767,7 @@
                     const j = ctxItem.dataIndex;
                     if (ctxItem.datasetIndex === 3) {
                       const st = getInterpolatedProfileAtFrame(sol, animFloatIndex);
-                      return 'Wave Crest: y = ' + st.maxDepthNow.toFixed(3) + ' m at x = ' + sol.xCoords[st.crestIdx] + ' m';
+                      return 'Wave Crest: h = ' + st.maxDepthNow.toFixed(3) + ' m at x = ' + sol.xCoords[st.crestIdx] + ' m';
                     }
                     const st = getInterpolatedProfileAtFrame(sol, animFloatIndex);
                     if (ctxItem.datasetIndex === 0) {
@@ -1776,7 +1776,7 @@
                     if (ctxItem.datasetIndex === 1) {
                       return [
                         'True Water Level: ' + st.trueWaterLevels[j].toFixed(3) + ' m',
-                        'Flow Depth y: ' + st.interpDepths[j].toFixed(3) + ' m',
+                        'Flow Depth h: ' + st.interpDepths[j].toFixed(3) + ' m',
                         'Discharge Q: ' + st.interpQ[j].toFixed(2) + ' m³/s'
                       ];
                     }
@@ -1847,9 +1847,9 @@
               '<canvas class="w-full h-[124px] block rounded-lg bg-slate-50 border border-slate-100"></canvas>' +
             '</div>' +
             '<div class="px-3 py-2 border-t border-slate-100 bg-white grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] font-mono tabular-nums">' +
-              '<div class="flex justify-between"><span class="text-slate-400">y:</span><span class="cs-y font-bold text-ocean-800">--</span></div>' +
-              '<div class="flex justify-between"><span class="text-amber-700">y<sub>pk</sub>:</span><span class="cs-ypeak font-bold text-amber-700">' + sol.sectionPeakDepths[j].toFixed(3) + 'm</span></div>' +
-              '<div class="flex justify-between"><span class="text-slate-400">&Delta;y:</span><span class="cs-dy font-semibold text-emerald-700">--</span></div>' +
+              '<div class="flex justify-between"><span class="text-slate-400">h:</span><span class="cs-y font-bold text-ocean-800">--</span></div>' +
+              '<div class="flex justify-between"><span class="text-amber-700">h<sub>peak</sub>:</span><span class="cs-ypeak font-bold text-amber-700">' + sol.sectionPeakDepths[j].toFixed(3) + 'm</span></div>' +
+              '<div class="flex justify-between"><span class="text-slate-400">&Delta;h:</span><span class="cs-dy font-semibold text-emerald-700">--</span></div>' +
               '<div class="flex justify-between"><span class="text-slate-400">Q:</span><span class="cs-q font-semibold text-slate-700">--</span></div>' +
             '</div>';
 
@@ -1947,7 +1947,7 @@
         ctx.font = '600 9px "JetBrains Mono", monospace';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
-        ctx.fillText('ypeak=' + yPeak.toFixed(3) + 'm', chanX + chanW - 3, Math.max(11, peakY - 2));
+        ctx.fillText('h_peak=' + yPeak.toFixed(3) + 'm', chanX + chanW - 3, Math.max(11, peakY - 2));
 
         ctx.fillStyle = '#e7d5be';
         ctx.fillRect(0, chanTop, chanX, cssH - chanTop);
@@ -2401,9 +2401,9 @@
             ctx.font = '500 11px "JetBrains Mono", monospace';
             ctx.textAlign = 'left';
             ctx.fillText(
-              'y(0): ' + st.interpDepths[0].toFixed(3) + ' m   |   ' +
-              'Crest ymax(t): ' + st.maxDepthNow.toFixed(3) + ' m   |   ' +
-              'y(L): ' + st.interpDepths[sol.J - 1].toFixed(3) + ' m   |   ' +
+              'h(0): ' + st.interpDepths[0].toFixed(3) + ' m   |   ' +
+              'Crest h_max(t): ' + st.maxDepthNow.toFixed(3) + ' m   |   ' +
+              'h(L): ' + st.interpDepths[sol.J - 1].toFixed(3) + ' m   |   ' +
               'Bed Drop: ' + (sol.bedElevations[0] - sol.bedElevations[sol.J - 1]).toFixed(2) + ' m',
               16, 44
             );
@@ -2487,7 +2487,7 @@
 
             ctx.fillStyle = '#64748b';
             ctx.font = '500 11px Inter, sans-serif';
-            ctx.fillText('Width B = ' + sol.params.B.toFixed(1) + ' m  •  Bank Height = ' + bankH.toFixed(2) + ' m  •  Dashed: y0  •  Dotted: Section ypeak', pad, 32);
+            ctx.fillText('Width B = ' + sol.params.B.toFixed(1) + ' m  •  Bank Height = ' + bankH.toFixed(2) + ' m  •  Dashed: h_0  •  Dotted: Section h_peak', pad, 32);
 
             ctx.fillStyle = '#0369a1';
             ctx.font = '700 12px "JetBrains Mono", monospace';
@@ -2556,15 +2556,15 @@
 
               ctx.textAlign = 'left';
               ctx.fillStyle = '#075985';
-              ctx.fillText('y:' + st.interpDepths[j].toFixed(3) + 'm', cx + 8, fy1);
+              ctx.fillText('h:' + st.interpDepths[j].toFixed(3) + 'm', cx + 8, fy1);
 
               ctx.textAlign = 'right';
               ctx.fillStyle = '#b45309';
-              ctx.fillText('ypk:' + sol.sectionPeakDepths[j].toFixed(3) + 'm', cx + cardW - 8, fy1);
+              ctx.fillText('h_peak:' + sol.sectionPeakDepths[j].toFixed(3) + 'm', cx + cardW - 8, fy1);
 
               ctx.textAlign = 'left';
               ctx.fillStyle = '#047857';
-              ctx.fillText('Δy:' + (dy >= 0 ? '+' : '') + dy.toFixed(3), cx + 8, fy2);
+              ctx.fillText('Δh:' + (dy >= 0 ? '+' : '') + dy.toFixed(3), cx + 8, fy2);
 
               ctx.textAlign = 'right';
               ctx.fillStyle = '#334155';
@@ -3205,10 +3205,10 @@
         ctx.fillText(mid1, cx, eq1Y);
         cx += ctx.measureText(mid1).width;
         cx += drawFrac(cx, eq1Y, '∂Q', '∂t', 'italic 15px Georgia, serif');
-        ctx.fillText(' = 0 ,      A = α Q^β ,      y(x,t) = ', cx, eq1Y);
-        cx += ctx.measureText(' = 0 ,      A = α Q^β ,      y(x,t) = ').width;
+        ctx.fillText(' = 0 ,      A = α Q^β ,      h(x,t) = ', cx, eq1Y);
+        cx += ctx.measureText(' = 0 ,      A = α Q^β ,      h(x,t) = ').width;
         cx += drawFrac(cx, eq1Y, 'α Q^β', 'B', 'italic 15px Georgia, serif');
-        ctx.fillText(' ,      z_water = S₀(L − x) + y', cx, eq1Y);
+        ctx.fillText(' ,      z_water = S₀(L − x) + h', cx, eq1Y);
 
         ctx.font = '12px "JetBrains Mono", monospace';
         ctx.fillStyle = '#075985';
@@ -3315,8 +3315,8 @@
         ctx.fillText('6) Flow Depth & Water Level at (x = ' + sol.xCoords[exJ] + ' m, t = ' + sol.times[exN + 1].toFixed(2) + ' ' + p.timeUnit + '):', 16, wy); wy += lh;
         ctx.fillStyle = '#0f172a';
         ctx.font = '12px "JetBrains Mono", monospace';
-        ctx.fillText('   y = α Q^β / B = (' + sol.alpha.toFixed(4) + ' × ' + qNext.toFixed(3) + '^0.6) / ' + p.B + ' = ' + yNext.toFixed(4) + ' m', 16, wy); wy += lh;
-        ctx.fillText('   z_bed = S₀(L − x) = ' + zBed.toFixed(3) + ' m   ⇒   z_water = z_bed + y = ' + zWat.toFixed(4) + ' m', 16, wy);
+        ctx.fillText('   h = α Q^β / B = (' + sol.alpha.toFixed(4) + ' × ' + qNext.toFixed(3) + '^0.6) / ' + p.B + ' = ' + yNext.toFixed(4) + ' m', 16, wy); wy += lh;
+        ctx.fillText('   z_bed = S₀(L − x) = ' + zBed.toFixed(3) + ' m   ⇒   z_water = z_bed + h = ' + zWat.toFixed(4) + ' m', 16, wy);
 
         return { dataUrl: canvas.toDataURL('image/png'), width: W, height: H };
       }
@@ -3410,11 +3410,11 @@
 
           ctx.textAlign = 'left';
           ctx.fillStyle = '#075985';
-          ctx.fillText('y_pk:' + yNow.toFixed(3) + 'm', cx + 8, fy1);
+          ctx.fillText('h_peak:' + yNow.toFixed(3) + 'm', cx + 8, fy1);
 
           ctx.textAlign = 'right';
           ctx.fillStyle = '#047857';
-          ctx.fillText('Δy:+' + dy.toFixed(3) + 'm', cx + cardW - 8, fy1);
+          ctx.fillText('Δh:+' + dy.toFixed(3) + 'm', cx + cardW - 8, fy1);
 
           ctx.textAlign = 'left';
           ctx.fillStyle = '#334155';
@@ -3624,7 +3624,7 @@
               ['Outlet Peak Discharge', (Number.isFinite(sol.peakQ) ? sol.peakQ.toFixed(decimals) + ' m3/s' : 'NaN'), 'Max Courant Number (Cr)', Number.isFinite(sol.maxCr) ? sol.maxCr.toFixed(4) : 'Inf'],
               ['Outlet Time to Peak', sol.peakTime.toFixed(2) + ' ' + p.timeUnit + ' (at x' + (sol.J - 1) + ')', 'Numerical Stability', stabText],
               ['Global Max Flow Depth', sol.globalMaxDepth.toFixed(4) + ' m', 'Total Channel Bed Drop', (sol.bedElevations[0] - sol.bedElevations[sol.J - 1]).toFixed(2) + ' m'],
-              ['Inlet Peak Depth y(0)', sol.sectionPeakDepths[0].toFixed(4) + ' m', 'Outlet Peak Depth y(L)', sol.sectionPeakDepths[sol.J - 1].toFixed(4) + ' m']
+              ['Inlet Peak Depth h(0)', sol.sectionPeakDepths[0].toFixed(4) + ' m', 'Outlet Peak Depth h(L)', sol.sectionPeakDepths[sol.J - 1].toFixed(4) + ' m']
             ]
           });
           y = doc.lastAutoTable.finalY + 5;
@@ -3688,7 +3688,7 @@
               styles: { font: 'courier', fontSize: 7.5, cellPadding: 1.4, halign: 'right' },
               headStyles: { fillColor: [30, 41, 59], textColor: 255, font: 'helvetica', halign: 'center' },
               columnStyles: { 0: { halign: 'center', fontStyle: 'bold' } },
-              head: [['Sec', 'x (m)', 'z_bed (m)', 'Peak Q (m3/s)', 'Peak y (m)', 'Peak W.L. (m)', 't_peak (' + p.timeUnit + ')']],
+              head: [['Sec', 'x (m)', 'z_bed (m)', 'Peak Q (m3/s)', 'Peak h (m)', 'Peak W.L. (m)', 't_peak (' + p.timeUnit + ')']],
               body: secRows
             });
           }
@@ -3737,7 +3737,7 @@
           y = placeImageFit(profImgA, y, 104);
           y = addFigureCaption(
             'Figure 3a: Longitudinal water-level profile at mid-reach peak t = ' + stA.tNow.toFixed(2) + ' ' + p.timeUnit +
-            ' (Crest y_max = ' + stA.maxDepthNow.toFixed(3) + ' m at x = ' + sol.xCoords[stA.crestIdx] + ' m; Visual Depth Scale: ' + depthExagScale + 'x).',
+            ' (Crest h_max = ' + stA.maxDepthNow.toFixed(3) + ' m at x = ' + sol.xCoords[stA.crestIdx] + ' m; Visual Depth Scale: ' + depthExagScale + 'x).',
             y
           );
 
@@ -3749,7 +3749,7 @@
           y = placeImageFit(profImgB, y, pageH - mB - y - 14);
           addFigureCaption(
             'Figure 3b: Longitudinal water-level profile at outlet peak t = ' + stB.tNow.toFixed(2) + ' ' + p.timeUnit +
-            ' (Outlet y(L) = ' + stB.interpDepths[sol.J - 1].toFixed(3) + ' m, Q(L) = ' + stB.interpQ[sol.J - 1].toFixed(2) + ' m3/s; Visual Depth Scale: ' + depthExagScale + 'x).',
+            ' (Outlet h(L) = ' + stB.interpDepths[sol.J - 1].toFixed(3) + ' m, Q(L) = ' + stB.interpQ[sol.J - 1].toFixed(2) + ' m3/s; Visual Depth Scale: ' + depthExagScale + 'x).',
             y
           );
 
@@ -3771,7 +3771,7 @@
             doc.setTextColor(71, 85, 105);
             doc.text(
               'Rectangular channel width B = ' + p.B + ' m  |  Uniform bank height = ' + Math.max(0.5, sol.globalMaxDepth * 1.25).toFixed(2) +
-              ' m  |  Shown at each section\'s peak stage (dashed: initial y0; dotted: section peak y_peak).',
+              ' m  |  Shown at each section\'s peak stage (dashed: initial h_0; dotted: section peak h_peak).',
               mL, y + 1
             );
             y += 6;
@@ -4028,7 +4028,7 @@
         els.discretizationTooltip.innerHTML =
           '<div class="font-bold text-amber-300">' + role + ' (j=' + hit.j + ', n=' + hit.n + ')</div>' +
           '<div>x = ' + sol.xCoords[hit.j] + ' m &bull; t = ' + sol.times[hit.n].toFixed(2) + ' ' + sol.params.timeUnit + '</div>' +
-          '<div>Q = ' + (Number.isFinite(q) ? q.toFixed(3) : 'NaN') + ' m³/s &bull; y = ' + y.toFixed(3) + ' m</div>';
+          '<div>Q = ' + (Number.isFinite(q) ? q.toFixed(3) : 'NaN') + ' m³/s &bull; h = ' + y.toFixed(3) + ' m</div>';
 
         const wrapRect = els.discretizationScrollWrap.getBoundingClientRect();
         const left = e.clientX - wrapRect.left + els.discretizationScrollWrap.scrollLeft + 14;

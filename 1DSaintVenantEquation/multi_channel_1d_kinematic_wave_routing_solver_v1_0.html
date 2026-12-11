@@ -1,0 +1,2680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Channel 1D Kinematic Wave Routing Solver (v1.0)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- jsPDF for Complete A4 Textbook PDF Report Generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .custom-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .sticky-corner { position: sticky; top: 0; left: 0; z-index: 30; }
+    .sticky-header { position: sticky; top: 0; z-index: 20; }
+    .sticky-col { position: sticky; left: 0; z-index: 10; }
+    .cs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 0.875rem;
+    }
+    .peak-card-active {
+      border-color: #dc2626 !important;
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18), 0 4px 12px rgba(220, 38, 38, 0.08);
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+    }
+  </style>
+</head>
+<body class="bg-[#f8fafc] text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ======================================================================= -->
+  <!-- 1. TOP HEADER & LIVE ACTIVE SCHEME FORMULA STRIP                        -->
+  <!-- ======================================================================= -->
+  <header class="bg-[#0f172a] text-white border-b border-slate-800 shadow-sm sticky top-0 z-40">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7h5l4 5-4 5H3m18-5h-9" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+            Multi-Channel 1D Kinematic Wave Routing Solver
+          </h1>
+          <p class="text-xs text-slate-300">
+            Confluence (2-to-1) &amp; Bifurcation (1-to-2) Network Hydraulic Model &bull; Standardized J<sub>k</sub>+1 / N+1 Indexing &bull; Depth h
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          v1.0 Final
+        </span>
+        <span id="headerTopologyPill" class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/30">
+          2-to-1 Confluence
+        </span>
+      </div>
+    </div>
+
+    <!-- Dynamic Formula Strip -->
+    <div class="bg-slate-900/95 border-t border-slate-800 text-slate-200">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-1.5 text-[11.5px] font-mono overflow-x-auto">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span class="text-sky-300 font-semibold whitespace-nowrap">
+            &part;A/&part;t + &part;Q/&part;x = q<sub>L</sub>
+          </span>
+          <span class="text-slate-400 whitespace-nowrap">
+            A<sub>k</sub> = &alpha;<sub>k</sub>Q<sub>k</sub><sup>&beta;<sub>k</sub></sup>, &nbsp;&alpha;<sub>k</sub> = (n<sub>M,k</sub>B<sub>k</sub><sup>2/3</sup>/&radic;S<sub>0,k</sub>)<sup>0.6</sup>, &nbsp;&beta;<sub>k</sub> = 0.6, &nbsp;h = A/B
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span id="formulaJunctionText" class="text-amber-300 font-semibold whitespace-nowrap">
+            Junction: Q<sub>3,0</sub><sup>n</sup> = Q<sub>1,J₁</sub><sup>n</sup> + Q<sub>2,J₂</sub><sup>n</sup> + Q<sub>point</sub>
+          </span>
+          <span id="formulaSchemeText" class="text-emerald-300 whitespace-nowrap">
+            BTBS: (&alpha;<sub>k</sub>/&Delta;t)(Q<sub>j</sub><sup>n+1</sup>)<sup>&beta;</sup> + (1/&Delta;x<sub>k</sub>)Q<sub>j</sub><sup>n+1</sup> = (&alpha;<sub>k</sub>/&Delta;t)(Q<sub>j</sub><sup>n</sup>)<sup>&beta;</sup> + (1/&Delta;x<sub>k</sub>)Q<sub>j&minus;1</sub><sup>n+1</sup> + q<sub>L,k</sub>
+          </span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 space-y-5">
+
+    <!-- Status / Stability Warning Banner (Never uses alert()) -->
+    <div id="statusBanner" class="hidden rounded-xl border px-4 py-2.5 text-xs font-medium"></div>
+
+    <!-- ===================================================================== -->
+    <!-- 2. TOPOLOGY, PRESETS & GLOBAL CONTROLS PANEL                          -->
+    <!-- ===================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden no-print">
+      <div class="p-4 sm:p-5 space-y-4">
+        <!-- Row 1: Topology Switcher + Quick Presets -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <!-- Segmented Topology Selector -->
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 self-start">
+            <button id="btnTopoConfluence" type="button"
+              class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-[#0f172a] text-white shadow-xs transition">
+              2-to-1 Confluence (2 Reaches &rarr; 1)
+            </button>
+            <button id="btnTopoBifurcation" type="button"
+              class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+              1-to-2 Bifurcation (1 Reach &rarr; 2)
+            </button>
+          </div>
+
+          <!-- Quick Scenario Presets -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Presets:</span>
+            <button data-preset="lagged_conf" type="button" class="preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 transition">
+              Lagged Tributary Peaks
+            </button>
+            <button data-preset="sync_conf" type="button" class="preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">
+              Synchronized Flood Peaks
+            </button>
+            <button data-preset="steep_mild" type="button" class="preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition">
+              Steep Trib + Mild Mainstem
+            </button>
+            <button data-preset="split_60_40" type="button" class="preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-orange-50 text-orange-800 border border-orange-200 hover:bg-orange-100 transition">
+              60/40 Split (Bifurcation)
+            </button>
+            <button data-preset="conveyance_bif" type="button" class="preset-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 transition">
+              Conveyance Auto Split
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 2: Global Simulation & Junction Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end pt-2 border-t border-slate-100">
+          <!-- Numerical Scheme -->
+          <div class="lg:col-span-3">
+            <label for="schemeSelect" class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Numerical Scheme</label>
+            <select id="schemeSelect"
+              class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="btbs" selected>Implicit BTBS (Newton&ndash;Raphson, Uncond. Stable)</option>
+              <option value="ftbs">Explicit FTBS (Conservative, CFL &le; 1)</option>
+            </select>
+          </div>
+
+          <!-- Total Time T -->
+          <div class="lg:col-span-2">
+            <label for="inputTotalTime" class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Total Time, T (min)</label>
+            <input id="inputTotalTime" type="number" min="20" max="2000" step="10" value="240"
+              class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+
+          <!-- Time Step dt -->
+          <div class="lg:col-span-2">
+            <label for="inputDt" class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Time Step, &Delta;t (min)</label>
+            <input id="inputDt" type="number" min="0.5" max="60" step="0.5" value="5"
+              class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <div id="timeGridSummary" class="text-[10.5px] font-mono text-slate-500 mt-0.5">N = 48 intervals (N+1 = 49 time nodes)</div>
+          </div>
+
+          <!-- Outlet Bed Datum -->
+          <div class="lg:col-span-2">
+            <label for="inputZbOut" class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Outlet Datum, z<sub>b,out</sub> (m)</label>
+            <input id="inputZbOut" type="number" step="0.5" value="10.0"
+              class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+
+          <!-- Run Button -->
+          <div class="lg:col-span-3">
+            <button id="btnRunSim" type="button"
+              class="w-full py-2.5 px-4 rounded-xl bg-[#0f172a] hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-xs sm:text-sm shadow-xs flex items-center justify-center gap-2 transition">
+              <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Run Multi-Channel Simulation
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 3: Topology-Specific Junction Controls -->
+        <div id="junctionConfluenceBox" class="rounded-xl bg-orange-50/70 border border-orange-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-[#ea580c] text-white font-bold text-xs flex items-center justify-center">+</span>
+            <div>
+              <div class="text-xs font-bold text-orange-950">2-to-1 Confluence Junction Coupling</div>
+              <div class="text-[11px] font-mono text-orange-800">Q<sub>3,0</sub><sup>n</sup> = Q<sub>1,J₁</sub><sup>n</sup> + Q<sub>2,J₂</sub><sup>n</sup> + Q<sub>point</sub></div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="inputQPoint" class="text-xs font-semibold text-orange-950">Direct Point Inflow, Q<sub>point</sub> (m&sup3;/s):</label>
+            <input id="inputQPoint" type="number" min="0" step="1" value="0"
+              class="w-24 rounded-lg border border-orange-300 bg-white px-2.5 py-1 text-sm font-mono font-bold text-right text-orange-950 focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          </div>
+        </div>
+
+        <div id="junctionBifurcationBox" class="hidden rounded-xl bg-orange-50/70 border border-orange-200 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-[#ea580c] text-white font-bold text-xs flex items-center justify-center">&phi;</span>
+            <div>
+              <div class="text-xs font-bold text-orange-950">1-to-2 Bifurcation Flow Split Closure</div>
+              <div id="bifurcationReadout" class="text-[11px] font-mono text-orange-800">Q<sub>2,0</sub><sup>n</sup> = &phi;&middot;Q<sub>1,J₁</sub><sup>n</sup>, &nbsp;Q<sub>3,0</sub><sup>n</sup> = (1&minus;&phi;)&middot;Q<sub>1,J₁</sub><sup>n</sup></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="splitModeSelect"
+              class="rounded-lg border border-orange-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500">
+              <option value="constant" selected>Constant Split Ratio (&phi;)</option>
+              <option value="conveyance">Equal-Depth Conveyance Split: &phi; = C₂/(C₂+C₃)</option>
+            </select>
+
+            <div class="flex items-center gap-2 bg-white border border-orange-200 rounded-lg px-2.5 py-1">
+              <label for="inputPhiSlider" class="text-xs font-bold text-orange-950">&phi;:</label>
+              <input id="inputPhiSlider" type="range" min="0" max="1" step="0.01" value="0.60" class="w-24 accent-orange-600 cursor-pointer" />
+              <input id="inputPhiNum" type="number" min="0" max="1" step="0.01" value="0.60"
+                class="w-16 rounded border border-slate-300 px-1.5 py-0.5 text-xs font-mono font-bold text-right disabled:bg-slate-100 disabled:text-slate-500" />
+            </div>
+
+            <span id="conveyanceInfoBadge" class="hidden text-[11px] font-mono font-semibold text-orange-900 bg-white border border-orange-200 px-2.5 py-1 rounded-lg">
+              C₂=--, C₃=--, &phi;=--
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 3. PER-REACH PARAMETER CARDS (3-COLUMN RESPONSIVE GRID)               -->
+    <!-- ===================================================================== -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 no-print" id="reachCardsContainer">
+      <!-- Reach 1 Card -->
+      <div id="reachCard1" class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+        <div id="reachHeader1" class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-sky-50">
+          <div class="flex items-center gap-2">
+            <span id="reachDot1" class="w-3 h-3 rounded-full bg-[#0284c7]"></span>
+            <h2 id="reachTitle1" class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Reach 1 &mdash; Tributary A</h2>
+          </div>
+          <span class="text-[10.5px] font-mono text-slate-500">k = 1</span>
+        </div>
+        <div class="p-4 grid grid-cols-2 gap-2.5 text-xs flex-1">
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Length L<sub>1</sub> (m)</label>
+            <input id="r1_L" type="number" min="100" step="100" value="4000" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Intervals J<sub>1</sub> (4&ndash;40)</label>
+            <input id="r1_J" type="number" min="4" max="40" step="1" value="10" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Width B<sub>1</sub> (m)</label>
+            <input id="r1_B" type="number" min="1" step="1" value="30" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Slope S<sub>0,1</sub> (m/m)</label>
+            <input id="r1_S0" type="number" min="0.00005" step="0.0005" value="0.002" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Manning n<sub>M,1</sub></label>
+            <input id="r1_n" type="number" min="0.005" step="0.005" value="0.035" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Lateral q<sub>L,1</sub> (m&sup2;/s)</label>
+            <input id="r1_qL" type="number" min="0" step="0.0005" value="0" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+        </div>
+        <div id="reachFooter1" class="px-4 py-2 bg-slate-50 border-t border-slate-100 grid grid-cols-3 gap-1 text-[10.5px] font-mono tabular-nums text-slate-600">
+          <div>&Delta;x<sub>1</sub>: <strong class="text-slate-900" id="r1_dx">--</strong></div>
+          <div>Nodes: <strong class="text-slate-900" id="r1_nodes">--</strong></div>
+          <div>&alpha;<sub>1</sub>: <strong class="text-slate-900" id="r1_alpha">--</strong></div>
+          <div>&beta;<sub>1</sub>: <strong class="text-slate-900">0.60</strong></div>
+          <div>c<sub>max</sub>: <strong class="text-slate-900" id="r1_cmax">--</strong></div>
+          <div>Cr<sub>max</sub>: <strong id="r1_crmax">--</strong></div>
+        </div>
+      </div>
+
+      <!-- Reach 2 Card -->
+      <div id="reachCard2" class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+        <div id="reachHeader2" class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-emerald-50">
+          <div class="flex items-center gap-2">
+            <span id="reachDot2" class="w-3 h-3 rounded-full bg-[#059669]"></span>
+            <h2 id="reachTitle2" class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Reach 2 &mdash; Tributary B</h2>
+          </div>
+          <span class="text-[10.5px] font-mono text-slate-500">k = 2</span>
+        </div>
+        <div class="p-4 grid grid-cols-2 gap-2.5 text-xs flex-1">
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Length L<sub>2</sub> (m)</label>
+            <input id="r2_L" type="number" min="100" step="100" value="3500" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Intervals J<sub>2</sub> (4&ndash;40)</label>
+            <input id="r2_J" type="number" min="4" max="40" step="1" value="10" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Width B<sub>2</sub> (m)</label>
+            <input id="r2_B" type="number" min="1" step="1" value="25" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Slope S<sub>0,2</sub> (m/m)</label>
+            <input id="r2_S0" type="number" min="0.00005" step="0.0005" value="0.0018" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Manning n<sub>M,2</sub></label>
+            <input id="r2_n" type="number" min="0.005" step="0.005" value="0.035" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Lateral q<sub>L,2</sub> (m&sup2;/s)</label>
+            <input id="r2_qL" type="number" min="0" step="0.0005" value="0" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+        </div>
+        <div id="reachFooter2" class="px-4 py-2 bg-slate-50 border-t border-slate-100 grid grid-cols-3 gap-1 text-[10.5px] font-mono tabular-nums text-slate-600">
+          <div>&Delta;x<sub>2</sub>: <strong class="text-slate-900" id="r2_dx">--</strong></div>
+          <div>Nodes: <strong class="text-slate-900" id="r2_nodes">--</strong></div>
+          <div>&alpha;<sub>2</sub>: <strong class="text-slate-900" id="r2_alpha">--</strong></div>
+          <div>&beta;<sub>2</sub>: <strong class="text-slate-900">0.60</strong></div>
+          <div>c<sub>max</sub>: <strong class="text-slate-900" id="r2_cmax">--</strong></div>
+          <div>Cr<sub>max</sub>: <strong id="r2_crmax">--</strong></div>
+        </div>
+      </div>
+
+      <!-- Reach 3 Card -->
+      <div id="reachCard3" class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+        <div id="reachHeader3" class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-orange-50">
+          <div class="flex items-center gap-2">
+            <span id="reachDot3" class="w-3 h-3 rounded-full bg-[#ea580c]"></span>
+            <h2 id="reachTitle3" class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Reach 3 &mdash; Mainstem</h2>
+          </div>
+          <span class="text-[10.5px] font-mono text-slate-500">k = 3</span>
+        </div>
+        <div class="p-4 grid grid-cols-2 gap-2.5 text-xs flex-1">
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Length L<sub>3</sub> (m)</label>
+            <input id="r3_L" type="number" min="100" step="100" value="5000" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Intervals J<sub>3</sub> (4&ndash;40)</label>
+            <input id="r3_J" type="number" min="4" max="40" step="1" value="10" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Width B<sub>3</sub> (m)</label>
+            <input id="r3_B" type="number" min="1" step="1" value="50" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Slope S<sub>0,3</sub> (m/m)</label>
+            <input id="r3_S0" type="number" min="0.00005" step="0.0005" value="0.0012" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Manning n<sub>M,3</sub></label>
+            <input id="r3_n" type="number" min="0.005" step="0.005" value="0.032" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Lateral q<sub>L,3</sub> (m&sup2;/s)</label>
+            <input id="r3_qL" type="number" min="0" step="0.0005" value="0" class="reach-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono tabular-nums" />
+          </div>
+        </div>
+        <div id="reachFooter3" class="px-4 py-2 bg-slate-50 border-t border-slate-100 grid grid-cols-3 gap-1 text-[10.5px] font-mono tabular-nums text-slate-600">
+          <div>&Delta;x<sub>3</sub>: <strong class="text-slate-900" id="r3_dx">--</strong></div>
+          <div>Nodes: <strong class="text-slate-900" id="r3_nodes">--</strong></div>
+          <div>&alpha;<sub>3</sub>: <strong class="text-slate-900" id="r3_alpha">--</strong></div>
+          <div>&beta;<sub>3</sub>: <strong class="text-slate-900">0.60</strong></div>
+          <div>c<sub>max</sub>: <strong class="text-slate-900" id="r3_cmax">--</strong></div>
+          <div>Cr<sub>max</sub>: <strong id="r3_crmax">--</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 4. UPSTREAM INFLOW HYDROGRAPH BUILDER (PARAMETRIC + CUSTOM TABLE)     -->
+    <!-- ===================================================================== -->
+    <section id="inflowSection" class="grid grid-cols-1 lg:grid-cols-2 gap-4 no-print">
+      <!-- Inflow Panel 1 (Reach 1) -->
+      <div id="inflowPanel1" class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="inflowDot1" class="w-2.5 h-2.5 rounded-full bg-[#0284c7]"></span>
+            <h3 id="inflowTitle1" class="text-xs font-bold uppercase tracking-wider text-slate-800">Reach 1 Upstream Inflow Q<sub>1,0</sub>(t)</h3>
+          </div>
+          <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-[11px] font-semibold">
+            <button id="btnIn1Param" type="button" class="px-2.5 py-0.5 rounded-md bg-white text-slate-900 shadow-xs">Parametric</button>
+            <button id="btnIn1Table" type="button" class="px-2.5 py-0.5 rounded-md text-slate-600 hover:text-slate-900">Custom Table</button>
+          </div>
+        </div>
+        <div class="p-4">
+          <div id="in1ParamWrap" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Q<sub>base</sub> (m&sup3;/s)</label>
+              <input id="in1_Qbase" type="number" min="0.5" step="1" value="10" class="inflow-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Q<sub>peak</sub> (m&sup3;/s)</label>
+              <input id="in1_Qpeak" type="number" min="1" step="5" value="85" class="inflow-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">t<sub>start</sub> (min)</label>
+              <input id="in1_tStart" type="number" min="0" step="5" value="15" class="inflow-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">t<sub>peak</sub> (min)</label>
+              <input id="in1_tPeak" type="number" min="5" step="5" value="60" class="inflow-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">t<sub>end</sub> (min)</label>
+              <input id="in1_tEnd" type="number" min="10" step="5" value="150" class="inflow-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono" />
+            </div>
+          </div>
+
+          <div id="in1TableWrap" class="hidden space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="text-[11px] text-slate-500">Linearly interpolated onto global &Delta;t grid</span>
+              <button id="btnAddIn1Row" type="button" class="px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[11px] font-semibold hover:bg-sky-100">+ Add Row</button>
+            </div>
+            <div class="max-h-40 overflow-y-auto custom-scroll border border-slate-200 rounded-lg">
+              <table class="w-full text-xs font-mono">
+                <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                  <tr>
+                    <th class="py-1.5 px-2.5 text-left border-b">t (min)</th>
+                    <th class="py-1.5 px-2.5 text-left border-b">Q (m&sup3;/s)</th>
+                    <th class="py-1.5 px-2 w-8 text-center border-b">Del</th>
+                  </tr>
+                </thead>
+                <tbody id="in1TableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inflow Panel 2 (Reach 2 — Confluence Only) -->
+      <div id="inflowPanel2" class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#059669]"></span>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">Reach 2 Upstream Inflow Q<sub>2,0</sub>(t)</h3>
+          </div>
+          <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-[11px] font-semibold">
+            <button id="btnIn2Param" type="button" class="px-2.5 py-0.5 rounded-md bg-white text-slate-900 shadow-xs">Parametric</button>
+            <button id="btnIn2Table" type="button" class="px-2.5 py-0.5 rounded-md text-slate-600 hover:text-slate-900">Custom Table</button>
+          </div>
+        </div>
+        <div class="p-4">
+          <div id="in2ParamWrap" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Q<sub>base</sub> (m&sup3;/s)</label>
+              <input id="in2_Qbase" type="number" min="0.5" step="1" value="8" class="inflow-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Q<sub>peak</sub> (m&sup3;/s)</label>
+              <input id="in2_Qpeak" type="number" min="1" step="5" value="65" class="inflow-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">t<sub>start</sub> (min)</label>
+              <input id="in2_tStart" type="number" min="0" step="5" value="40" class="inflow-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">t<sub>peak</sub> (min)</label>
+              <input id="in2_tPeak" type="number" min="5" step="5" value="100" class="inflow-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">t<sub>end</sub> (min)</label>
+              <input id="in2_tEnd" type="number" min="10" step="5" value="195" class="inflow-inp w-full rounded-lg border border-slate-300 px-2 py-1 font-mono" />
+            </div>
+          </div>
+
+          <div id="in2TableWrap" class="hidden space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="text-[11px] text-slate-500">Linearly interpolated onto global &Delta;t grid</span>
+              <button id="btnAddIn2Row" type="button" class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold hover:bg-emerald-100">+ Add Row</button>
+            </div>
+            <div class="max-h-40 overflow-y-auto custom-scroll border border-slate-200 rounded-lg">
+              <table class="w-full text-xs font-mono">
+                <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                  <tr>
+                    <th class="py-1.5 px-2.5 text-left border-b">t (min)</th>
+                    <th class="py-1.5 px-2.5 text-left border-b">Q (m&sup3;/s)</th>
+                    <th class="py-1.5 px-2 w-8 text-center border-b">Del</th>
+                  </tr>
+                </thead>
+                <tbody id="in2TableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 5. KPI DASHBOARD STRIP (6 CRISP CARDS)                                -->
+    <!-- ===================================================================== -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Network Grid</div>
+        <div id="kpiGrid" class="text-lg font-extrabold font-mono tabular-nums text-slate-900 mt-1">--</div>
+        <div id="kpiGridSub" class="text-[11px] text-slate-400 mt-0.5">--</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Global Max Cr<sub>max</sub></div>
+        <div id="kpiCr" class="text-lg font-extrabold font-mono tabular-nums text-slate-900 mt-1">--</div>
+        <div id="kpiCrSub" class="text-[11px] font-semibold mt-0.5">--</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Junction Peak Q<sub>junc</sub></div>
+        <div id="kpiJuncQ" class="text-lg font-extrabold font-mono tabular-nums text-[#ea580c] mt-1">--</div>
+        <div id="kpiJuncT" class="text-[11px] text-slate-400 mt-0.5">t = -- min</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+        <div id="kpiOutLabel" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Final Outlet Peak Q<sub>out</sub></div>
+        <div id="kpiOutQ" class="text-lg font-extrabold font-mono tabular-nums text-[#0284c7] mt-1">--</div>
+        <div id="kpiOutT" class="text-[11px] text-slate-400 mt-0.5">t = -- min</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Max Depth h<sub>max</sub> &amp; V</div>
+        <div id="kpiMaxH" class="text-lg font-extrabold font-mono tabular-nums text-red-700 mt-1">--</div>
+        <div id="kpiMaxV" class="text-[11px] text-slate-400 mt-0.5">V<sub>max</sub> = -- m/s</div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Mass Balance / Split</div>
+        <div id="kpiMassErr" class="text-lg font-extrabold font-mono tabular-nums text-emerald-700 mt-1">--</div>
+        <div id="kpiMassSub" class="text-[11px] text-slate-400 mt-0.5">--</div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 6. SYNCHRONIZED GLOBAL PLAYBACK BAR                                   -->
+    <!-- ===================================================================== -->
+    <section class="bg-[#0f172a] text-white rounded-2xl border border-slate-800 shadow-sm px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sticky top-[98px] z-30 no-print">
+      <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+        <div class="inline-flex items-center gap-1.5 shrink-0">
+          <button id="btnPlayPause" type="button"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white min-w-[74px] transition">
+            Pause
+          </button>
+          <button id="btnResetAnim" type="button"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            Reset
+          </button>
+          <button id="btnStepBack" type="button"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            -1
+          </button>
+          <button id="btnStepFwd" type="button"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            +1
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 flex-1 min-w-[200px]">
+          <input id="timeScrubber" type="range" min="0" max="48" step="1" value="0"
+            class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-sky-500" />
+          <span id="timeReadout" class="text-xs font-mono font-bold tabular-nums bg-slate-800 border border-slate-700 text-sky-300 px-3 py-1 rounded-lg whitespace-nowrap">
+            n = 0 / 48 &bull; t = 0.0 min
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-[11px] font-semibold text-slate-400">Speed:</span>
+        <select id="speedSelect" class="rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-white px-2.5 py-1 focus:outline-none cursor-pointer">
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1x</option>
+          <option value="2">2x</option>
+          <option value="4">4x</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION A & B: ANIMATED NETWORK MAP + INTERACTIVE HYDROGRAPH CHART    -->
+    <!-- ===================================================================== -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <!-- Section A: Live Animated Multi-Channel Network Map -->
+      <section class="xl:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">A. Live Animated Network Map</h2>
+            <p class="text-[11px] text-slate-500">Flow width &amp; intensity scaled by Q/Q<sub>max</sub> &bull; Hover any node for telemetry</p>
+          </div>
+          <button id="btnDownloadNetworkPng" type="button"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 no-print">
+            Download PNG
+          </button>
+        </div>
+        <div id="networkWrap" class="relative p-3 bg-white">
+          <canvas id="networkCanvas" class="w-full h-[350px] block cursor-crosshair"></canvas>
+          <div id="networkTooltip"
+            class="pointer-events-none hidden absolute z-30 bg-slate-900/95 text-white text-[11px] font-mono rounded-xl px-3 py-2 shadow-xl border border-slate-700 min-w-[215px]"></div>
+        </div>
+      </section>
+
+      <!-- Section B: Interactive Multi-Channel Hydrograph Chart -->
+      <section class="xl:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">B. Multi-Channel Hydrograph</h2>
+            <select id="hydroVarSelect"
+              class="rounded-lg border border-sky-300 bg-sky-50 px-2 py-1 text-xs font-bold text-sky-900 focus:outline-none cursor-pointer">
+              <option value="Q" selected>Discharge Q (m&sup3;/s)</option>
+              <option value="h">Flow Depth h (m)</option>
+              <option value="z">Water Level z = z_b + h (m)</option>
+            </select>
+          </div>
+          <button id="btnDownloadHydroPng" type="button"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 no-print">
+            Download PNG
+          </button>
+        </div>
+        <!-- Station Filter Pills -->
+        <div class="px-4 py-2 border-b border-slate-100 bg-white flex flex-wrap items-center gap-1.5 no-print">
+          <button id="btnHydroKey" type="button" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-white">Key Junction Curves</button>
+          <button id="btnHydroAll" type="button" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">All</button>
+          <div id="hydroPills" class="flex flex-wrap items-center gap-1 ml-1"></div>
+        </div>
+        <div id="hydroWrap" class="relative p-3 bg-white">
+          <canvas id="hydroCanvas" class="w-full h-[310px] block cursor-crosshair"></canvas>
+          <div id="hydroTooltip"
+            class="pointer-events-none hidden absolute z-30 bg-slate-900/95 text-white text-[11px] font-mono rounded-xl px-3 py-2 shadow-xl border border-slate-700 min-w-[225px]"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION C: SYNCHRONIZED LONGITUDINAL WAVE PROFILE                     -->
+    <!-- ===================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">C. Synchronized Longitudinal Wave Profile</h2>
+          <p class="text-[11px] text-slate-500">Bed profile z<sub>b</sub>(x) &bull; Dashed amber z<sub>0</sub>(x) &bull; Dotted red z<sub>peak</sub>(x) &bull; Live z(x,t) with Kinematic junction depth step</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 no-print">
+          <select id="longPathSelect"
+            class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="A">Path A: Reach 1 (Trib A) &rarr; Reach 3 (Mainstem)</option>
+            <option value="B">Path B: Reach 2 (Trib B) &rarr; Reach 3 (Mainstem)</option>
+          </select>
+          <div class="flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-2.5 py-1">
+            <span class="text-[11px] font-semibold text-slate-600">Exag:</span>
+            <input id="exagSlider" type="range" min="1" max="50" step="1" value="10" class="w-24 accent-sky-600 cursor-pointer" />
+            <span id="exagReadout" class="text-xs font-mono font-bold text-sky-800 w-9 text-right">10x</span>
+          </div>
+        </div>
+      </div>
+      <div class="p-4">
+        <canvas id="longitudinalCanvas" class="w-full h-[310px] block"></canvas>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION D: ANIMATED CROSS-SECTIONAL VIEW GRID                         -->
+    <!-- ===================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">D. Animated Cross-Sectional View Grid</h2>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-slate-900 border border-amber-300">
+              Dashed: Initial h&#8320; &bull; Dotted: Section Peak h_peak
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-[11px] font-medium text-slate-600">
+            <span class="inline-flex items-center gap-1.5"><span class="w-5 h-0.5 bg-[#0284c7] inline-block"></span>Live h(x,t)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-5 h-0 border-t-2 border-dashed border-[#d97706] inline-block"></span>Initial h&#8320;</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-5 h-0 border-t-2 border-dotted border-[#dc2626] inline-block"></span>Section Peak h_peak</span>
+          </div>
+        </div>
+        <div class="inline-flex flex-wrap rounded-lg bg-slate-200 p-0.5 text-[11px] font-semibold no-print" id="csFilterTabs">
+          <button data-cs="key" type="button" class="cs-tab px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-xs">Key Junction Stations</button>
+          <button data-cs="1" type="button" class="cs-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Reach 1 (x&#8320;&ndash;x<sub>J₁</sub>)</button>
+          <button data-cs="2" type="button" class="cs-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Reach 2 (x&#8320;&ndash;x<sub>J₂</sub>)</button>
+          <button data-cs="3" type="button" class="cs-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Reach 3 (x&#8320;&ndash;x<sub>J₃</sub>)</button>
+        </div>
+      </div>
+      <div class="p-4 bg-slate-50/40">
+        <div id="crossSectionsGrid" class="cs-grid"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SECTION E: INTERACTIVE SPACE-TIME GRIDDED DISCRETIZATION DIAGRAM      -->
+    <!-- ===================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2.5">
+        <div>
+          <h2 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">E. Interactive Space-Time Gridded Discretization Diagram</h2>
+          <p class="text-[11px] text-slate-500">Standardized J<sub>k</sub>+1 / N+1 indexing &bull; Hover node for telemetry &bull; Click interior node (j, n) to move active stencil</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 no-print">
+          <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-[11px] font-semibold">
+            <button data-grid-r="1" type="button" class="grid-r-tab px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-xs">Reach 1</button>
+            <button data-grid-r="2" type="button" class="grid-r-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Reach 2</button>
+            <button data-grid-r="3" type="button" class="grid-r-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Reach 3</button>
+          </div>
+          <select id="gridValSelect" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800">
+            <option value="Q" selected>Q (m&sup3;/s)</option>
+            <option value="h">h (m)</option>
+            <option value="z">z (m)</option>
+          </select>
+          <label class="inline-flex items-center gap-1 text-xs font-medium text-slate-700 cursor-pointer">
+            <input id="chkGridValues" type="checkbox" checked class="rounded border-slate-300 text-sky-600" />
+            Values
+          </label>
+          <label class="inline-flex items-center gap-1 text-xs font-medium text-slate-700 cursor-pointer">
+            <input id="chkGridStencil" type="checkbox" checked class="rounded border-slate-300 text-sky-600" />
+            Stencil
+          </label>
+          <button id="btnDownloadGridPng" type="button"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">
+            Download PNG
+          </button>
+        </div>
+      </div>
+      <div class="p-4">
+        <div id="gridScrollWrap" class="relative w-full max-h-[600px] overflow-auto custom-scroll rounded-xl border border-slate-200 bg-white">
+          <canvas id="discretizationCanvas" class="block mx-auto cursor-crosshair"></canvas>
+          <div id="gridTooltip"
+            class="pointer-events-none hidden absolute z-30 bg-slate-900/95 text-white text-[11px] font-mono rounded-xl px-3 py-2 shadow-xl border border-slate-700 min-w-[215px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 7. COMPUTED TABULAR DATA & CSV EXPORTS                                -->
+    <!-- ===================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2.5">
+        <div>
+          <h2 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">Computed Tabular Matrix</h2>
+          <p id="tableMeta" class="text-[11px] text-slate-500">--</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 no-print">
+          <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-[11px] font-semibold">
+            <button data-tbl-r="1" type="button" class="tbl-r-tab px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-xs">Reach 1</button>
+            <button data-tbl-r="2" type="button" class="tbl-r-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Reach 2</button>
+            <button data-tbl-r="3" type="button" class="tbl-r-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Reach 3</button>
+          </div>
+          <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-[11px] font-semibold">
+            <button data-tbl-v="Q" type="button" class="tbl-v-tab px-2.5 py-1 rounded-md bg-white text-sky-800 shadow-xs">Q (m&sup3;/s)</button>
+            <button data-tbl-v="h" type="button" class="tbl-v-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">h (m)</button>
+            <button data-tbl-v="z" type="button" class="tbl-v-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">z (m)</button>
+          </div>
+          <button id="btnExportReachCsv" type="button" class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">
+            Export Active Reach CSV
+          </button>
+          <button id="btnExportAllCsv" type="button" class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-900 text-white">
+            Export All Reaches CSV
+          </button>
+        </div>
+      </div>
+      <div class="max-h-[400px] overflow-auto custom-scroll">
+        <table class="w-full text-right border-collapse font-mono tabular-nums text-xs">
+          <thead id="resultsThead"></thead>
+          <tbody id="resultsTbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 8. EXPORT COMPLETE TEXTBOOK PDF REPORT (A4 PORTRAIT)                  -->
+    <!-- ===================================================================== -->
+    <section class="bg-gradient-to-br from-[#0f172a] via-slate-900 to-[#0f172a] rounded-2xl border border-slate-700 shadow-lg overflow-hidden text-white no-print">
+      <div class="p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="space-y-3 max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-[11px] font-semibold text-sky-200 uppercase tracking-wider">
+            Publication-Ready A4 Engineering Report
+          </div>
+          <h2 class="text-lg sm:text-xl font-extrabold tracking-tight">
+            Export Complete Textbook PDF Report (A4 Portrait)
+          </h2>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Generates a formatted multi-page A4 Portrait textbook report containing Network Summary &amp; Reach Parameters, Animated Network Map &amp; Hydrograph Figures, Longitudinal Wave Profile &amp; Cross-Sectional View Grid (Dashed h&#8320; &bull; Dotted h_peak), Space-Time Discretization Diagram (J<sub>k</sub>+1 / N+1), and Paginated Q &amp; h Summary Tables.
+          </p>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-slate-200">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkPdfSummary" type="checkbox" checked class="rounded border-slate-500 text-sky-500" />
+              <span>Executive Summary &amp; Parameters</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkPdfNetHydro" type="checkbox" checked class="rounded border-slate-500 text-sky-500" />
+              <span>Network Map &amp; Hydrographs</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkPdfLongCs" type="checkbox" checked class="rounded border-slate-500 text-sky-500" />
+              <span>Longitudinal Profile &amp; Cross-Sections</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkPdfGrid" type="checkbox" checked class="rounded border-slate-500 text-sky-500" />
+              <span>Discretization Diagram</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkPdfTables" type="checkbox" checked class="rounded border-slate-500 text-sky-500" />
+              <span>Paginated Q &amp; h Tables</span>
+            </label>
+          </div>
+          <p id="pdfStatus" class="text-xs font-mono text-amber-300 hidden pt-1"></p>
+        </div>
+
+        <button id="btnExportPdf" type="button"
+          class="inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-white hover:bg-sky-50 active:scale-[0.99] disabled:opacity-60 text-slate-900 font-bold text-sm shadow-lg transition shrink-0 min-w-[270px]">
+          <svg class="w-5 h-5 text-red-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-6 4h4" />
+          </svg>
+          <span id="btnExportPdfLabel">Export Complete Textbook PDF Report</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 text-center text-xs text-slate-400">
+    Multi-Channel 1D Kinematic Wave Routing Solver &mdash; <strong class="text-slate-600">Version 1.0 (Final)</strong> &bull; Standardized J<sub>k</sub>+1 / N+1 Indexing &bull; SI Units
+  </footer>
+
+  <script>
+    /**
+     * Multi-Channel 1D Kinematic Wave Routing Solver (v1.0 Final)
+     * Supports 2-to-1 Channel Confluences and 1-to-2 Channel Bifurcations.
+     * Schemes: Implicit BTBS (Newton-Raphson) & Explicit FTBS (Conservative).
+     */
+    (function () {
+      'use strict';
+
+      const G = 9.81;
+      const BETA = 0.6;
+
+      function $(id) { return document.getElementById(id); }
+
+      // =======================================================================
+      // 1. GLOBAL APPLICATION STATE
+      // =======================================================================
+      let topology = 'confluence'; // 'confluence' | 'bifurcation'
+      let inMode = { 1: 'param', 2: 'param' };
+      let sol = null;
+
+      let currentFrame = 0;
+      let isPlaying = true;
+      let animSpeed = 1.0;
+      let animLastTs = 0;
+      let animAccum = 0;
+      let animRafId = null;
+      let animPhase = 0;
+
+      // Visualization states
+      let netHitTargets = [];
+      let netHoverNode = null;
+
+      let hydroVar = 'Q';
+      let visibleHydroKeys = new Set();
+      let hydroHover = null;
+      let hydroPlotRect = { padL: 60, padR: 20, padT: 26, padB: 38, w: 500, h: 240 };
+
+      let csFilter = 'key';
+      let csCards = [];
+
+      let gridReachId = 1;
+      let gridSelectedNode = { j: 5, n: 12 };
+      let gridHoverNode = null;
+      let gridHitTargets = [];
+
+      let tblReachId = 1;
+      let tblVar = 'Q';
+
+      // =======================================================================
+      // 2. COLOR & ROLE HELPERS
+      // =======================================================================
+      function getReachMeta(k, topo) {
+        if (topo === 'confluence') {
+          if (k === 1) return { color: '#0284c7', bg: 'bg-sky-50', role: 'Tributary A', short: 'R1 (Trib A)' };
+          if (k === 2) return { color: '#059669', bg: 'bg-emerald-50', role: 'Tributary B', short: 'R2 (Trib B)' };
+          return { color: '#ea580c', bg: 'bg-orange-50', role: 'Mainstem', short: 'R3 (Main)' };
+        } else {
+          if (k === 1) return { color: '#ea580c', bg: 'bg-orange-50', role: 'Mainstem', short: 'R1 (Main)' };
+          if (k === 2) return { color: '#0284c7', bg: 'bg-sky-50', role: 'Distributary A', short: 'R2 (Dist A)' };
+          return { color: '#059669', bg: 'bg-emerald-50', role: 'Distributary B', short: 'R3 (Dist B)' };
+        }
+      }
+
+      function showStatus(msg, type) {
+        const el = $('statusBanner');
+        if (!msg) { el.classList.add('hidden'); return; }
+        el.classList.remove('hidden', 'bg-red-50', 'border-red-300', 'text-red-800', 'bg-amber-50', 'border-amber-300', 'text-amber-900', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+        if (type === 'error') el.classList.add('bg-red-50', 'border-red-300', 'text-red-800');
+        else if (type === 'warn') el.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-900');
+        else el.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+        el.textContent = msg;
+      }
+
+      function updateTopologyUI() {
+        const isConf = topology === 'confluence';
+        $('btnTopoConfluence').className = isConf
+          ? 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-[#0f172a] text-white shadow-xs transition'
+          : 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+        $('btnTopoBifurcation').className = !isConf
+          ? 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-[#0f172a] text-white shadow-xs transition'
+          : 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+
+        $('headerTopologyPill').textContent = isConf ? '2-to-1 Confluence' : '1-to-2 Bifurcation';
+        $('junctionConfluenceBox').classList.toggle('hidden', !isConf);
+        $('junctionBifurcationBox').classList.toggle('hidden', isConf);
+        $('inflowPanel2').classList.toggle('hidden', !isConf);
+        $('inflowSection').className = isConf ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 no-print' : 'grid grid-cols-1 gap-4 no-print';
+
+        // Update reach card colors & titles
+        for (let k = 1; k <= 3; k++) {
+          const m = getReachMeta(k, topology);
+          $('reachHeader' + k).className = 'px-4 py-2.5 border-b border-slate-200 flex items-center justify-between ' + m.bg;
+          $('reachDot' + k).style.backgroundColor = m.color;
+          $('reachTitle' + k).innerHTML = 'Reach ' + k + ' &mdash; ' + m.role;
+        }
+        $('inflowDot1').style.backgroundColor = getReachMeta(1, topology).color;
+        $('inflowTitle1').innerHTML = isConf
+          ? 'Reach 1 Upstream Inflow Q<sub>1,0</sub>(t) (Tributary A)'
+          : 'Reach 1 Upstream Inflow Q<sub>1,0</sub>(t) (Mainstem)';
+
+        // Longitudinal path options
+        const sel = $('longPathSelect');
+        sel.options[0].text = isConf
+          ? 'Path A: Reach 1 (Trib A) → Reach 3 (Mainstem)'
+          : 'Path A: Reach 1 (Mainstem) → Reach 2 (Dist A)';
+        sel.options[1].text = isConf
+          ? 'Path B: Reach 2 (Trib B) → Reach 3 (Mainstem)'
+          : 'Path B: Reach 1 (Mainstem) → Reach 3 (Dist B)';
+
+        updateFormulaStrip();
+      }
+
+      function updateFormulaStrip() {
+        const isConf = topology === 'confluence';
+        const isBtbs = $('schemeSelect').value === 'btbs';
+        $('formulaJunctionText').innerHTML = isConf
+          ? 'Junction: Q<sub>3,0</sub><sup>n</sup> = Q<sub>1,J₁</sub><sup>n</sup> + Q<sub>2,J₂</sub><sup>n</sup> + Q<sub>point</sub>'
+          : 'Junction: Q<sub>2,0</sub><sup>n</sup> = &phi;Q<sub>1,J₁</sub><sup>n</sup>, &nbsp;Q<sub>3,0</sub><sup>n</sup> = (1&minus;&phi;)Q<sub>1,J₁</sub><sup>n</sup>';
+        $('formulaSchemeText').innerHTML = isBtbs
+          ? 'BTBS: (&alpha;<sub>k</sub>/&Delta;t)(Q<sub>j</sub><sup>n+1</sup>)<sup>&beta;</sup> + (1/&Delta;x<sub>k</sub>)Q<sub>j</sub><sup>n+1</sup> = (&alpha;<sub>k</sub>/&Delta;t)(Q<sub>j</sub><sup>n</sup>)<sup>&beta;</sup> + (1/&Delta;x<sub>k</sub>)Q<sub>j&minus;1</sub><sup>n+1</sup> + q<sub>L,k</sub>'
+          : 'FTBS: A<sub>j</sub><sup>n+1</sup> = A<sub>j</sub><sup>n</sup> &minus; (&Delta;t/&Delta;x<sub>k</sub>)(Q<sub>j</sub><sup>n</sup> &minus; Q<sub>j&minus;1</sub><sup>n</sup>) + q<sub>L,k</sub>&Delta;t, &nbsp;Q = (A/&alpha;<sub>k</sub>)<sup>1/&beta;</sup>';
+      }
+
+      // =======================================================================
+      // 3. INFLOW HYDROGRAPH BUILDER (PARAMETRIC + CUSTOM TABLE)
+      // =======================================================================
+      function populateInflowTable(idx, rows) {
+        const tbody = $('in' + idx + 'TableBody');
+        tbody.innerHTML = '';
+        rows.forEach(function (r) { addInflowRow(idx, r.t, r.q); });
+      }
+
+      function addInflowRow(idx, tVal, qVal) {
+        const tbody = $('in' + idx + 'TableBody');
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td class="p-0.5 border-r"><input type="number" step="5" class="in-t w-full px-2 py-1 focus:outline-none focus:bg-sky-50" value="' + (tVal !== undefined ? tVal : '') + '" /></td>' +
+          '<td class="p-0.5 border-r"><input type="number" step="1" class="in-q w-full px-2 py-1 focus:outline-none focus:bg-sky-50" value="' + (qVal !== undefined ? qVal : '') + '" /></td>' +
+          '<td class="p-0.5 text-center"><button type="button" class="in-del text-slate-400 hover:text-red-600 font-bold px-1">&times;</button></td>';
+        tr.querySelector('.in-del').addEventListener('click', function () {
+          if (tbody.children.length > 2) { tr.remove(); runSimulation(); }
+        });
+        tr.querySelectorAll('input').forEach(function (inp) {
+          inp.addEventListener('change', runSimulation);
+        });
+        tbody.appendChild(tr);
+      }
+
+      function evalParametricPulse(t, Qbase, Qpeak, tStart, tPeak, tEnd) {
+        if (t <= tStart || t >= tEnd || Qpeak <= Qbase) return Qbase;
+        if (t <= tPeak) {
+          const u = (t - tStart) / Math.max(1e-6, tPeak - tStart);
+          return Qbase + (Qpeak - Qbase) * Math.pow(Math.sin(0.5 * Math.PI * u), 2);
+        } else {
+          const u = (t - tPeak) / Math.max(1e-6, tEnd - tPeak);
+          return Qbase + (Qpeak - Qbase) * Math.pow(Math.cos(0.5 * Math.PI * u), 2);
+        }
+      }
+
+      function buildInflowArray(idx, timesMin) {
+        const arr = new Array(timesMin.length);
+        if (inMode[idx] === 'param') {
+          const Qbase = Math.max(0.1, parseFloat($('in' + idx + '_Qbase').value) || 10);
+          const Qpeak = Math.max(Qbase, parseFloat($('in' + idx + '_Qpeak').value) || 80);
+          const tStart = Math.max(0, parseFloat($('in' + idx + '_tStart').value) || 15);
+          const tPeak = Math.max(tStart + 1, parseFloat($('in' + idx + '_tPeak').value) || 60);
+          const tEnd = Math.max(tPeak + 1, parseFloat($('in' + idx + '_tEnd').value) || 150);
+          for (let n = 0; n < timesMin.length; n++) {
+            arr[n] = evalParametricPulse(timesMin[n], Qbase, Qpeak, tStart, tPeak, tEnd);
+          }
+        } else {
+          const rows = [];
+          Array.from($('in' + idx + 'TableBody').querySelectorAll('tr')).forEach(function (tr) {
+            const tv = parseFloat(tr.querySelector('.in-t').value);
+            const qv = parseFloat(tr.querySelector('.in-q').value);
+            if (Number.isFinite(tv) && Number.isFinite(qv) && qv > 0) rows.push({ t: tv, q: qv });
+          });
+          rows.sort(function (a, b) { return a.t - b.t; });
+          if (rows.length < 2) {
+            for (let n = 0; n < timesMin.length; n++) arr[n] = 10;
+            return arr;
+          }
+          for (let n = 0; n < timesMin.length; n++) {
+            const tm = timesMin[n];
+            if (tm <= rows[0].t) arr[n] = rows[0].q;
+            else if (tm >= rows[rows.length - 1].t) arr[n] = rows[rows.length - 1].q;
+            else {
+              for (let i = 0; i < rows.length - 1; i++) {
+                if (tm >= rows[i].t && tm <= rows[i + 1].t) {
+                  const f = (tm - rows[i].t) / Math.max(1e-9, rows[i + 1].t - rows[i].t);
+                  arr[n] = rows[i].q + f * (rows[i + 1].q - rows[i].q);
+                  break;
+                }
+              }
+            }
+          }
+        }
+        return arr;
+      }
+
+      // =======================================================================
+      // 4. MULTI-CHANNEL 1D KINEMATIC WAVE SOLVER ENGINE
+      // =======================================================================
+      function solveBtbsNode(qOld, qLeftNew, alpha, dtSec, dx, qL) {
+        const c1 = alpha / dtSec;
+        const c2 = 1.0 / dx;
+        const rhs = c1 * Math.pow(Math.max(1e-6, qOld), BETA) + c2 * Math.max(1e-6, qLeftNew) + qL;
+        let q = Math.max(1e-4, 0.5 * (qOld + qLeftNew));
+        for (let iter = 0; iter < 30; iter++) {
+          const qPow = Math.pow(q, BETA);
+          const f = c1 * qPow + c2 * q - rhs;
+          if (Math.abs(f) < 1e-10) break;
+          const df = c1 * BETA * Math.pow(q, BETA - 1.0) + c2;
+          const dq = f / Math.max(1e-12, df);
+          let qNext = q - dq;
+          if (qNext < 1e-6) qNext = 0.5 * q;
+          if (Math.abs(qNext - q) < 1e-10) { q = qNext; break; }
+          q = qNext;
+        }
+        return Math.max(1e-6, q);
+      }
+
+      function computeReachHydraulics(r, N) {
+        let maxC = 0, maxCr = 0, maxH = 0, maxV = 0;
+        const hPeakSec = new Array(r.J + 1).fill(0);
+        const qPeakSec = new Array(r.J + 1).fill(0);
+        const nPeakSec = new Array(r.J + 1).fill(0);
+
+        for (let n = 0; n <= N; n++) {
+          r.h[n] = new Array(r.J + 1);
+          r.z[n] = new Array(r.J + 1);
+          r.V[n] = new Array(r.J + 1);
+          r.c[n] = new Array(r.J + 1);
+          for (let j = 0; j <= r.J; j++) {
+            const qv = Math.max(1e-6, r.Q[n][j]);
+            const A = r.alpha * Math.pow(qv, BETA);
+            const hv = A / r.B;
+            const Vv = qv / A;
+            const cv = 1.0 / (r.alpha * BETA * Math.pow(qv, BETA - 1.0));
+            const cr = cv * (r.dtSec / r.dx);
+
+            r.h[n][j] = hv;
+            r.z[n][j] = r.zb[j] + hv;
+            r.V[n][j] = Vv;
+            r.c[n][j] = cv;
+
+            if (hv > hPeakSec[j]) { hPeakSec[j] = hv; nPeakSec[j] = n; }
+            if (qv > qPeakSec[j]) qPeakSec[j] = qv;
+            if (cv > maxC) maxC = cv;
+            if (cr > maxCr) maxCr = cr;
+            if (hv > maxH) maxH = hv;
+            if (Vv > maxV) maxV = Vv;
+          }
+        }
+        r.hPeakSec = hPeakSec;
+        r.qPeakSec = qPeakSec;
+        r.nPeakSec = nPeakSec;
+        r.maxC = maxC;
+        r.maxCr = maxCr;
+        r.maxH = maxH;
+        r.maxV = maxV;
+      }
+
+      function runSimulation() {
+        try {
+          showStatus('', '');
+          const scheme = $('schemeSelect').value;
+          const Tmin = Math.max(20, parseFloat($('inputTotalTime').value) || 240);
+          const dtMin = Math.max(0.5, parseFloat($('inputDt').value) || 5);
+          const zbOut = parseFloat($('inputZbOut').value) || 10.0;
+          const qPoint = Math.max(0, parseFloat($('inputQPoint').value) || 0);
+
+          const N = Math.max(4, Math.min(600, Math.round(Tmin / dtMin)));
+          const dtSec = dtMin * 60;
+          $('timeGridSummary').textContent = 'N = ' + N + ' intervals (N+1 = ' + (N + 1) + ' time nodes)';
+
+          const timesMin = new Array(N + 1);
+          for (let n = 0; n <= N; n++) timesMin[n] = n * dtMin;
+
+          // Read 3 reaches
+          const reaches = {};
+          for (let k = 1; k <= 3; k++) {
+            const L = Math.max(100, parseFloat($('r' + k + '_L').value) || 4000);
+            const J = Math.max(4, Math.min(40, Math.round(parseFloat($('r' + k + '_J').value) || 10)));
+            const B = Math.max(1, parseFloat($('r' + k + '_B').value) || 30);
+            const S0 = Math.max(1e-5, parseFloat($('r' + k + '_S0').value) || 0.0015);
+            const nM = Math.max(0.005, parseFloat($('r' + k + '_n').value) || 0.035);
+            const qL = Math.max(0, parseFloat($('r' + k + '_qL').value) || 0);
+            const dx = L / J;
+            const alpha = Math.pow((nM * Math.pow(B, 2.0 / 3.0)) / Math.sqrt(S0), BETA);
+            const x = new Array(J + 1);
+            for (let j = 0; j <= J; j++) x[j] = j * dx;
+
+            reaches[k] = {
+              id: k, L: L, J: J, dx: dx, B: B, S0: S0, nM: nM, qL: qL,
+              alpha: alpha, dtSec: dtSec, x: x, zb: new Array(J + 1),
+              Q: new Array(N + 1), h: new Array(N + 1), z: new Array(N + 1),
+              V: new Array(N + 1), c: new Array(N + 1),
+              meta: getReachMeta(k, topology)
+            };
+            for (let n = 0; n <= N; n++) reaches[k].Q[n] = new Array(J + 1).fill(0);
+          }
+
+          // Compute continuous bed elevations z_b(x) from downstream outlet datum upward
+          let zbJunc = zbOut;
+          if (topology === 'confluence') {
+            const r3 = reaches[3];
+            for (let j = 0; j <= r3.J; j++) r3.zb[j] = zbOut + r3.S0 * (r3.L - r3.x[j]);
+            zbJunc = r3.zb[0];
+            for (let k = 1; k <= 2; k++) {
+              const rk = reaches[k];
+              for (let j = 0; j <= rk.J; j++) rk.zb[j] = zbJunc + rk.S0 * (rk.L - rk.x[j]);
+            }
+          } else {
+            const r2 = reaches[2], r3 = reaches[3], r1 = reaches[1];
+            zbJunc = Math.max(zbOut + r2.S0 * r2.L, zbOut + r3.S0 * r3.L);
+            for (let j = 0; j <= r2.J; j++) r2.zb[j] = zbJunc - r2.S0 * r2.x[j];
+            for (let j = 0; j <= r3.J; j++) r3.zb[j] = zbJunc - r3.S0 * r3.x[j];
+            for (let j = 0; j <= r1.J; j++) r1.zb[j] = zbJunc + r1.S0 * (r1.L - r1.x[j]);
+          }
+
+          // Compute split ratio phi for Bifurcation
+          let phi = Math.max(0, Math.min(1, parseFloat($('inputPhiNum').value) || 0.6));
+          let C2 = 0, C3 = 0;
+          if (topology === 'bifurcation') {
+            const splitMode = $('splitModeSelect').value;
+            C2 = (reaches[2].B * Math.sqrt(reaches[2].S0)) / reaches[2].nM;
+            C3 = (reaches[3].B * Math.sqrt(reaches[3].S0)) / reaches[3].nM;
+            if (splitMode === 'conveyance') {
+              phi = C2 / Math.max(1e-9, C2 + C3);
+              $('inputPhiSlider').disabled = true;
+              $('inputPhiNum').disabled = true;
+              $('inputPhiSlider').value = phi.toFixed(3);
+              $('inputPhiNum').value = phi.toFixed(3);
+              $('conveyanceInfoBadge').classList.remove('hidden');
+              $('conveyanceInfoBadge').textContent = 'C₂=' + C2.toFixed(1) + ', C₃=' + C3.toFixed(1) + ' ⇒ φ=' + phi.toFixed(3);
+            } else {
+              $('inputPhiSlider').disabled = false;
+              $('inputPhiNum').disabled = false;
+              $('conveyanceInfoBadge').classList.add('hidden');
+            }
+          }
+
+          // Build upstream inflows
+          const in1 = buildInflowArray(1, timesMin);
+          const in2 = topology === 'confluence' ? buildInflowArray(2, timesMin) : null;
+
+          // Helper to solve a single reach given its upstream inflow array qUp[0..N]
+          function solveReach(r, qUp) {
+            // Consistent initial condition at n = 0
+            for (let j = 0; j <= r.J; j++) {
+              r.Q[0][j] = Math.max(1e-6, qUp[0] + r.qL * r.x[j]);
+            }
+            for (let n = 0; n < N; n++) {
+              r.Q[n + 1][0] = Math.max(1e-6, qUp[n + 1]);
+              for (let j = 1; j <= r.J; j++) {
+                if (scheme === 'btbs') {
+                  r.Q[n + 1][j] = solveBtbsNode(r.Q[n][j], r.Q[n + 1][j - 1], r.alpha, dtSec, r.dx, r.qL);
+                } else {
+                  const aOld = r.alpha * Math.pow(Math.max(1e-6, r.Q[n][j]), BETA);
+                  const aNew = Math.max(1e-6, aOld - (dtSec / r.dx) * (r.Q[n][j] - r.Q[n][j - 1]) + r.qL * dtSec);
+                  r.Q[n + 1][j] = Math.pow(aNew / r.alpha, 1.0 / BETA);
+                }
+              }
+            }
+          }
+
+          // Topological execution order
+          const qJuncArr = new Array(N + 1);
+          if (topology === 'confluence') {
+            solveReach(reaches[1], in1);
+            solveReach(reaches[2], in2);
+            for (let n = 0; n <= N; n++) {
+              qJuncArr[n] = reaches[1].Q[n][reaches[1].J] + reaches[2].Q[n][reaches[2].J] + qPoint;
+            }
+            solveReach(reaches[3], qJuncArr);
+          } else {
+            solveReach(reaches[1], in1);
+            const q2Up = new Array(N + 1);
+            const q3Up = new Array(N + 1);
+            for (let n = 0; n <= N; n++) {
+              qJuncArr[n] = reaches[1].Q[n][reaches[1].J];
+              q2Up[n] = Math.max(1e-6, phi * qJuncArr[n]);
+              q3Up[n] = Math.max(1e-6, (1.0 - phi) * qJuncArr[n]);
+            }
+            solveReach(reaches[2], q2Up);
+            solveReach(reaches[3], q3Up);
+          }
+
+          // Post-process hydraulics & reach footers
+          let globalMaxCr = 0, globalMaxQ = 0, globalMaxH = 0, globalMaxV = 0;
+          let totalNodes = 0;
+          for (let k = 1; k <= 3; k++) {
+            const r = reaches[k];
+            computeReachHydraulics(r, N);
+            totalNodes += (r.J + 1);
+            if (r.maxCr > globalMaxCr) globalMaxCr = r.maxCr;
+            if (r.maxH > globalMaxH) globalMaxH = r.maxH;
+            if (r.maxV > globalMaxV) globalMaxV = r.maxV;
+            for (let j = 0; j <= r.J; j++) {
+              if (r.qPeakSec[j] > globalMaxQ) globalMaxQ = r.qPeakSec[j];
+            }
+
+            $('r' + k + '_dx').textContent = r.dx.toFixed(0) + 'm';
+            $('r' + k + '_nodes').textContent = String(r.J + 1);
+            $('r' + k + '_alpha').textContent = r.alpha.toFixed(3);
+            $('r' + k + '_cmax').textContent = r.maxC.toFixed(2) + 'm/s';
+            const crEl = $('r' + k + '_crmax');
+            crEl.textContent = r.maxCr.toFixed(2);
+            crEl.className = r.maxCr <= 1.0 ? 'text-emerald-700 font-bold' : 'text-amber-600 font-bold';
+          }
+
+          if (scheme === 'ftbs' && globalMaxCr > 1.0) {
+            showStatus('Explicit FTBS Courant Warning: Global Cr_max = ' + globalMaxCr.toFixed(2) + ' > 1.0. Reduce Δt, reduce J_k, or switch to Implicit BTBS for unconditional stability.', 'warn');
+          }
+
+          // Network Volume Conservation Error (%)
+          function trapTimeIntegral(arr) {
+            let sum = 0;
+            for (let n = 0; n < N; n++) sum += 0.5 * (arr[n] + arr[n + 1]) * dtSec;
+            return sum;
+          }
+          function reachStorage(r, nIdx) {
+            let s = 0;
+            for (let j = 0; j < r.J; j++) {
+              const A0 = r.alpha * Math.pow(r.Q[nIdx][j], BETA);
+              const A1 = r.alpha * Math.pow(r.Q[nIdx][j + 1], BETA);
+              s += 0.5 * (A0 + A1) * r.dx;
+            }
+            return s;
+          }
+          let volIn = 0, volOut = 0, dStor = 0;
+          for (let k = 1; k <= 3; k++) {
+            volIn += reaches[k].qL * reaches[k].L * (N * dtSec);
+            dStor += reachStorage(reaches[k], N) - reachStorage(reaches[k], 0);
+          }
+          if (topology === 'confluence') {
+            volIn += trapTimeIntegral(in1) + trapTimeIntegral(in2) + qPoint * (N * dtSec);
+            volOut += trapTimeIntegral(reaches[3].Q.map(function (row) { return row[reaches[3].J]; }));
+          } else {
+            volIn += trapTimeIntegral(in1);
+            volOut += trapTimeIntegral(reaches[2].Q.map(function (row) { return row[reaches[2].J]; }))
+                    + trapTimeIntegral(reaches[3].Q.map(function (row) { return row[reaches[3].J]; }));
+          }
+          const massErrPct = volIn > 0 ? ((volIn - (volOut + dStor)) / volIn) * 100 : 0;
+
+          // Junction & Outlet Peaks
+          let juncPeakQ = -1, juncPeakT = 0;
+          for (let n = 0; n <= N; n++) {
+            if (qJuncArr[n] > juncPeakQ) { juncPeakQ = qJuncArr[n]; juncPeakT = timesMin[n]; }
+          }
+
+          sol = {
+            topology: topology, scheme: scheme, N: N, dtMin: dtMin, dtSec: dtSec,
+            Tmin: Tmin, zbOut: zbOut, zbJunc: zbJunc, qPoint: qPoint, phi: phi, C2: C2, C3: C3,
+            timesMin: timesMin, reaches: reaches, qJuncArr: qJuncArr,
+            totalNodes: totalNodes, globalMaxCr: globalMaxCr, globalMaxQ: globalMaxQ,
+            globalMaxH: globalMaxH, globalMaxV: globalMaxV, massErrPct: massErrPct,
+            juncPeakQ: juncPeakQ, juncPeakT: juncPeakT
+          };
+
+          // Update KPI Cards
+          $('kpiGrid').textContent = totalNodes + ' × ' + (N + 1);
+          $('kpiGridSub').textContent = '3 reaches • N=' + N + ' steps';
+          $('kpiCr').textContent = globalMaxCr.toFixed(2);
+          $('kpiCrSub').textContent = scheme === 'btbs' ? 'Implicit (Uncond. Stable)' : (globalMaxCr <= 1 ? 'Explicit (CFL Stable)' : 'Explicit (CFL > 1)');
+          $('kpiCrSub').className = 'text-[11px] font-semibold mt-0.5 ' + (scheme === 'btbs' || globalMaxCr <= 1 ? 'text-emerald-700' : 'text-amber-600');
+          $('kpiJuncQ').textContent = juncPeakQ.toFixed(2) + ' m³/s';
+          $('kpiJuncT').textContent = 't = ' + juncPeakT.toFixed(1) + ' min';
+
+          if (topology === 'confluence') {
+            const r3 = reaches[3];
+            const pkN = r3.nPeakSec[r3.J];
+            $('kpiOutLabel').innerHTML = 'Outlet Peak Q<sub>3,J₃</sub>';
+            $('kpiOutQ').textContent = r3.qPeakSec[r3.J].toFixed(2) + ' m³/s';
+            $('kpiOutT').textContent = 't = ' + timesMin[pkN].toFixed(1) + ' min';
+          } else {
+            const r2 = reaches[2], r3 = reaches[3];
+            $('kpiOutLabel').innerHTML = 'Outlet Peaks (Q<sub>2</sub> / Q<sub>3</sub>)';
+            $('kpiOutQ').textContent = r2.qPeakSec[r2.J].toFixed(1) + ' / ' + r3.qPeakSec[r3.J].toFixed(1);
+            $('kpiOutT').textContent = 't=' + timesMin[r2.nPeakSec[r2.J]].toFixed(0) + 'm / ' + timesMin[r3.nPeakSec[r3.J]].toFixed(0) + 'm';
+          }
+
+          $('kpiMaxH').textContent = globalMaxH.toFixed(3) + ' m';
+          $('kpiMaxV').textContent = 'V_max = ' + globalMaxV.toFixed(2) + ' m/s';
+          $('kpiMassErr').textContent = (massErrPct >= 0 ? '+' : '') + massErrPct.toFixed(3) + '%';
+          $('kpiMassSub').textContent = topology === 'confluence' ? 'Volume Conservation' : ('Active Split φ = ' + phi.toFixed(3));
+
+          // Scrubber & Default Hydrograph Series
+          $('timeScrubber').max = String(N);
+          currentFrame = Math.min(currentFrame, N);
+          initHydroSeries(true);
+          buildCrossSectionGrid();
+          gridSelectedNode = { j: Math.min(reaches[gridReachId].J, Math.max(1, Math.floor(reaches[gridReachId].J / 2))), n: Math.min(N, Math.max(1, Math.floor(N / 3))) };
+          renderDiscretizationDiagram();
+          renderResultsTable();
+          renderFrame(currentFrame);
+          startAnimationLoop();
+        } catch (err) {
+          showStatus('Solver error: ' + (err && err.message ? err.message : String(err)), 'error');
+        }
+      }
+
+      // =======================================================================
+      // 5. SECTION A: LIVE ANIMATED MULTI-CHANNEL NETWORK MAP
+      // =======================================================================
+      function drawNetworkMapOnCanvas(canvas, nIdx, opts) {
+        if (!sol || !canvas) return;
+        const o = opts || {};
+        const dpr = o.dpr || Math.min(2, window.devicePixelRatio || 1);
+        const cssW = o.cssW || canvas.clientWidth || 620;
+        const cssH = o.cssH || canvas.clientHeight || 350;
+        if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+          canvas.width = Math.round(cssW * dpr);
+          canvas.height = Math.round(cssH * dpr);
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        const isConf = sol.topology === 'confluence';
+        const jx = cssW * 0.50, jy = cssH * 0.52;
+        const padX = 56, padTop = 64, padBot = cssH - 64;
+
+        // Define start/end points for each reach
+        const geom = isConf
+          ? {
+              1: { x0: padX, y0: padTop, x1: jx, y1: jy },
+              2: { x0: padX, y0: padBot, x1: jx, y1: jy },
+              3: { x0: jx, y0: jy, x1: cssW - padX, y1: jy }
+            }
+          : {
+              1: { x0: padX, y0: jy, x1: jx, y1: jy },
+              2: { x0: jx, y0: jy, x1: cssW - padX, y1: padTop },
+              3: { x0: jx, y0: jy, x1: cssW - padX, y1: padBot }
+            };
+
+        if (o.updateHitTargets) netHitTargets = [];
+
+        // Draw each reach channel ribbon, flow chevrons, and nodes
+        for (let k = 1; k <= 3; k++) {
+          const r = sol.reaches[k];
+          const g = geom[k];
+          const dx = g.x1 - g.x0, dy = g.y1 - g.y0;
+          const len = Math.hypot(dx, dy);
+          const ux = dx / len, uy = dy / len;
+
+          // Base channel bed shadow
+          ctx.save();
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 22;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(g.x0, g.y0); ctx.lineTo(g.x1, g.y1); ctx.stroke();
+          ctx.restore();
+
+          // Segment-by-segment animated water ribbon
+          for (let j = 0; j < r.J; j++) {
+            const f0 = j / r.J, f1 = (j + 1) / r.J;
+            const qAvg = 0.5 * (r.Q[nIdx][j] + r.Q[nIdx][j + 1]);
+            const ratio = Math.max(0.08, Math.min(1.0, qAvg / Math.max(1e-6, sol.globalMaxQ)));
+            ctx.save();
+            ctx.strokeStyle = r.meta.color;
+            ctx.globalAlpha = 0.25 + 0.70 * ratio;
+            ctx.lineWidth = 6 + 14 * ratio;
+            ctx.lineCap = 'butt';
+            ctx.beginPath();
+            ctx.moveTo(g.x0 + dx * f0, g.y0 + dy * f0);
+            ctx.lineTo(g.x0 + dx * f1, g.y0 + dy * f1);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Animated moving flow chevrons along reach
+          const numChev = 4;
+          for (let c = 0; c < numChev; c++) {
+            const frac = ((c / numChev) + animPhase) % 1.0;
+            if (frac < 0.08 || frac > 0.92) continue;
+            const cx = g.x0 + dx * frac, cy = g.y0 + dy * frac;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(Math.atan2(dy, dx));
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(-4, -4); ctx.lineTo(2, 0); ctx.lineTo(-4, 4);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Reach label above/below midpoint
+          const mx = 0.5 * (g.x0 + g.x1), my = 0.5 * (g.y0 + g.y1);
+          const offY = (isConf && k === 2) || (!isConf && k === 3) ? 26 : -24;
+          ctx.fillStyle = r.meta.color;
+          ctx.font = '700 11px Inter, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('Reach ' + k + ' (' + r.meta.role + ')', mx, my + offY);
+
+          // Draw spatial nodes j = 0 .. J_k
+          for (let j = 0; j <= r.J; j++) {
+            const frac = j / r.J;
+            const nx = g.x0 + dx * frac, ny = g.y0 + dy * frac;
+            const isHov = o.updateHitTargets && netHoverNode && netHoverNode.k === k && netHoverNode.j === j;
+            ctx.beginPath();
+            ctx.arc(nx, ny, isHov ? 6.5 : 4.0, 0, Math.PI * 2);
+            ctx.fillStyle = isHov ? '#0f172a' : '#ffffff';
+            ctx.fill();
+            ctx.strokeStyle = r.meta.color;
+            ctx.lineWidth = isHov ? 2.4 : 1.6;
+            ctx.stroke();
+            if (o.updateHitTargets) netHitTargets.push({ x: nx, y: ny, k: k, j: j });
+          }
+
+          // Live telemetry pills at outer ends
+          const showStart = (isConf && (k === 1 || k === 2)) || (!isConf && k === 1);
+          const showEnd = (isConf && k === 3) || (!isConf && (k === 2 || k === 3));
+          if (showStart) {
+            const q0 = r.Q[nIdx][0], h0 = r.h[nIdx][0];
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '700 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText('Q=' + q0.toFixed(1) + '  h=' + h0.toFixed(2) + 'm', g.x0 - 38, g.y0 + (k === 2 ? 22 : -20));
+          }
+          if (showEnd) {
+            const qE = r.Q[nIdx][r.J], hE = r.h[nIdx][r.J];
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '700 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText('Q=' + qE.toFixed(1) + '  h=' + hE.toFixed(2) + 'm', g.x1 + 38, g.y1 + (k === 3 && !isConf ? 22 : -20));
+          }
+        }
+
+        // Central Burnt-Orange Junction Node
+        ctx.save();
+        ctx.beginPath(); ctx.arc(jx, jy, 17, 0, Math.PI * 2);
+        ctx.fillStyle = '#ea580c'; ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 16px Inter, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(isConf ? '+' : 'φ', jx, jy + 0.5);
+        ctx.restore();
+
+        // Live Junction Discharge Badge
+        const jTxt = 'Q_junc = ' + sol.qJuncArr[nIdx].toFixed(1) + ' m³/s' + (!isConf ? ' (φ=' + sol.phi.toFixed(2) + ')' : '');
+        ctx.font = '700 10.5px "JetBrains Mono", monospace';
+        const jw = ctx.measureText(jTxt).width + 14;
+        ctx.fillStyle = '#fff7ed';
+        ctx.fillRect(jx - jw / 2, jy + 24, jw, 20);
+        ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 1.2;
+        ctx.strokeRect(jx - jw / 2, jy + 24, jw, 20);
+        ctx.fillStyle = '#9a3412'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(jTxt, jx, jy + 34);
+
+        // Top-left time stamp
+        ctx.fillStyle = '#334155';
+        ctx.font = '700 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText('t = ' + sol.timesMin[nIdx].toFixed(1) + ' min (n = ' + nIdx + '/' + sol.N + ')', 12, 10);
+      }
+
+      // =======================================================================
+      // 6. SECTION B: INTERACTIVE MULTI-CHANNEL HYDROGRAPH CHART
+      // =======================================================================
+      function getHydroSeriesList() {
+        if (!sol) return [];
+        const list = [];
+        for (let k = 1; k <= 3; k++) {
+          const r = sol.reaches[k];
+          list.push({ key: 'r' + k + '_0', k: k, j: 0, label: 'R' + k + ' Inlet (x₀)', color: r.meta.color, dashed: true });
+          list.push({ key: 'r' + k + '_J', k: k, j: r.J, label: 'R' + k + ' Outlet (x_J' + k + ')', color: r.meta.color, dashed: false });
+        }
+        return list;
+      }
+
+      function initHydroSeries(useKeyDefault) {
+        if (!sol) return;
+        const list = getHydroSeriesList();
+        if (useKeyDefault) {
+          visibleHydroKeys = sol.topology === 'confluence'
+            ? new Set(['r1_J', 'r2_J', 'r3_0', 'r3_J'])
+            : new Set(['r1_J', 'r2_0', 'r3_0', 'r2_J', 'r3_J']);
+        }
+        const wrap = $('hydroPills');
+        wrap.innerHTML = '';
+        list.forEach(function (s) {
+          const active = visibleHydroKeys.has(s.key);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = active
+            ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border bg-white shadow-xs'
+            : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono border border-slate-200 bg-slate-50 text-slate-400';
+          if (active) { btn.style.borderColor = s.color; btn.style.color = s.color; }
+          btn.innerHTML = '<span class="w-2 h-2 rounded-full" style="background:' + (active ? s.color : '#cbd5e1') + '"></span>' + s.label;
+          btn.addEventListener('click', function () {
+            if (visibleHydroKeys.has(s.key)) visibleHydroKeys.delete(s.key);
+            else visibleHydroKeys.add(s.key);
+            initHydroSeries(false);
+            drawHydrographOnCanvas($('hydroCanvas'), { isInteractive: true });
+          });
+          wrap.appendChild(btn);
+        });
+      }
+
+      function drawHydrographOnCanvas(canvas, opts) {
+        if (!sol || !canvas) return;
+        const o = opts || {};
+        const vKey = o.varKey || hydroVar;
+        const dpr = o.dpr || Math.min(2, window.devicePixelRatio || 1);
+        const cssW = o.cssW || canvas.clientWidth || 620;
+        const cssH = o.cssH || canvas.clientHeight || 310;
+        if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+          canvas.width = Math.round(cssW * dpr);
+          canvas.height = Math.round(cssH * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        const padL = 58, padR = 18, padT = 24, padB = 38;
+        const plotW = Math.max(80, cssW - padL - padR);
+        const plotH = Math.max(80, cssH - padT - padB);
+        const series = getHydroSeriesList().filter(function (s) { return visibleHydroKeys.has(s.key); });
+
+        let yMin = Infinity, yMax = -Infinity;
+        series.forEach(function (s) {
+          const mat = sol.reaches[s.k][vKey];
+          for (let n = 0; n <= sol.N; n++) {
+            const v = mat[n][s.j];
+            if (v < yMin) yMin = v;
+            if (v > yMax) yMax = v;
+          }
+        });
+        if (!Number.isFinite(yMin)) { yMin = 0; yMax = 100; }
+        const span = Math.max(1e-3, yMax - yMin);
+        yMin = vKey === 'z' ? yMin - span * 0.1 : Math.max(0, yMin - span * 0.1);
+        yMax = yMax + span * 0.12;
+
+        if (o.isInteractive) hydroPlotRect = { padL: padL, padR: padR, padT: padT, padB: padB, w: plotW, h: plotH, yMin: yMin, yMax: yMax };
+
+        const tToX = function (t) { return padL + (t / Math.max(1e-6, sol.Tmin)) * plotW; };
+        const yToY = function (v) { return padT + plotH - ((v - yMin) / Math.max(1e-6, yMax - yMin)) * plotH; };
+
+        ctx.fillStyle = '#fcfdff'; ctx.fillRect(padL, padT, plotW, plotH);
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        for (let i = 0; i <= 5; i++) {
+          const val = yMin + (i / 5) * (yMax - yMin);
+          const py = yToY(val);
+          ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+          ctx.fillStyle = '#64748b'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+          ctx.fillText(val.toFixed(vKey === 'Q' ? 1 : 2), padL - 6, py);
+        }
+        for (let i = 0; i <= 6; i++) {
+          const tv = (i / 6) * sol.Tmin;
+          const px = tToX(tv);
+          ctx.strokeStyle = '#f1f5f9';
+          ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + plotH); ctx.stroke();
+          ctx.fillStyle = '#64748b'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.fillText(tv.toFixed(0), px, padT + plotH + 6);
+        }
+
+        // Draw Curves
+        series.forEach(function (s) {
+          const mat = sol.reaches[s.k][vKey];
+          ctx.save();
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = s.dashed ? 1.8 : 2.5;
+          if (s.dashed) ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          for (let n = 0; n <= sol.N; n++) {
+            const px = tToX(sol.timesMin[n]);
+            const py = yToY(mat[n][s.j]);
+            if (n === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Live Synchronized Time Cursor
+        const cx = tToX(sol.timesMin[currentFrame]);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(220, 38, 38, 0.75)';
+        ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + plotH); ctx.stroke();
+        ctx.restore();
+
+        // Hover Crosshair
+        if (o.isInteractive && hydroHover) {
+          const hx = tToX(sol.timesMin[hydroHover.nIdx]);
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.4)'; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, padT + plotH); ctx.stroke();
+          series.forEach(function (s) {
+            const hy = yToY(sol.reaches[s.k][vKey][hydroHover.nIdx][s.j]);
+            ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+            ctx.fillStyle = s.color; ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke();
+          });
+        }
+
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2;
+        ctx.strokeRect(padL, padT, plotW, plotH);
+
+        const yLbl = vKey === 'Q' ? 'Discharge Q (m³/s)' : (vKey === 'h' ? 'Flow Depth h (m)' : 'Water Level z (m)');
+        ctx.fillStyle = '#0f172a'; ctx.font = '700 11px Inter, sans-serif';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText(yLbl + '  —  Click chart to seek time', padL, 6);
+
+        ctx.fillStyle = '#334155'; ctx.font = '600 10.5px Inter, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('Time, t (min)', padL + plotW * 0.5, cssH - 4);
+      }
+
+      // =======================================================================
+      // 7. SECTION C: SYNCHRONIZED LONGITUDINAL WAVE PROFILE
+      // =======================================================================
+      function drawLongitudinalProfile(canvas, nIdx, opts) {
+        if (!sol || !canvas) return;
+        const o = opts || {};
+        const dpr = o.dpr || Math.min(2, window.devicePixelRatio || 1);
+        const cssW = o.cssW || canvas.clientWidth || 900;
+        const cssH = o.cssH || canvas.clientHeight || 310;
+        const exag = o.exag || parseFloat($('exagSlider').value) || 10;
+        if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+          canvas.width = Math.round(cssW * dpr);
+          canvas.height = Math.round(cssH * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cssW, cssH);
+
+        const pathKey = $('longPathSelect').value;
+        const isConf = sol.topology === 'confluence';
+        const rUp = isConf ? (pathKey === 'A' ? sol.reaches[1] : sol.reaches[2]) : sol.reaches[1];
+        const rDn = isConf ? sol.reaches[3] : (pathKey === 'A' ? sol.reaches[2] : sol.reaches[3]);
+
+        // Stitch path coordinates & elevations
+        const pts = [];
+        for (let j = 0; j <= rUp.J; j++) {
+          pts.push({ x: rUp.x[j], zb: rUp.zb[j], h0: rUp.h[0][j], hNow: rUp.h[nIdx][j], hPk: rUp.hPeakSec[j], qNow: rUp.Q[nIdx][j], r: rUp });
+        }
+        const xJunc = rUp.L;
+        for (let j = 0; j <= rDn.J; j++) {
+          pts.push({ x: xJunc + rDn.x[j], zb: rDn.zb[j], h0: rDn.h[0][j], hNow: rDn.h[nIdx][j], hPk: rDn.hPeakSec[j], qNow: rDn.Q[nIdx][j], r: rDn });
+        }
+        const totalL = rUp.L + rDn.L;
+
+        let zMin = Infinity, zMax = -Infinity;
+        pts.forEach(function (p) {
+          if (p.zb < zMin) zMin = p.zb;
+          const top = p.zb + Math.max(p.hPk, p.hNow) * exag;
+          if (top > zMax) zMax = top;
+        });
+        const zSpan = Math.max(1.0, zMax - zMin);
+        zMin -= zSpan * 0.14; zMax += zSpan * 0.14;
+
+        const padL = 62, padR = 24, padT = 30, padB = 42;
+        const plotW = Math.max(100, cssW - padL - padR);
+        const plotH = Math.max(80, cssH - padT - padB);
+        const xToPx = function (x) { return padL + (x / totalL) * plotW; };
+        const zToPy = function (z) { return padT + plotH - ((z - zMin) / (zMax - zMin)) * plotH; };
+
+        // Grid
+        ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        for (let i = 0; i <= 5; i++) {
+          const zv = zMin + (i / 5) * (zMax - zMin);
+          const py = zToPy(zv);
+          ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+          ctx.fillStyle = '#64748b'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+          ctx.fillText(zv.toFixed(1), padL - 8, py);
+        }
+
+        ctx.save();
+        ctx.beginPath(); ctx.rect(padL, padT, plotW, plotH); ctx.clip();
+
+        // Water Fill Polygon
+        ctx.beginPath();
+        pts.forEach(function (p, i) {
+          const px = xToPx(p.x), py = zToPy(p.zb + p.hNow * exag);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(xToPx(pts[i].x), zToPy(pts[i].zb));
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(2, 132, 199, 0.30)'; ctx.fill();
+
+        // Earth Bed Fill
+        ctx.beginPath();
+        pts.forEach(function (p, i) {
+          if (i === 0) ctx.moveTo(xToPx(p.x), zToPy(p.zb)); else ctx.lineTo(xToPx(p.x), zToPy(p.zb));
+        });
+        ctx.lineTo(padL + plotW, padT + plotH); ctx.lineTo(padL, padT + plotH); ctx.closePath();
+        ctx.fillStyle = '#ede0d1'; ctx.fill();
+
+        // Dashed Amber Initial Surface z0(x)
+        ctx.save(); ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1.6; ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        pts.forEach(function (p, i) {
+          const px = xToPx(p.x), py = zToPy(p.zb + p.h0 * exag);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke(); ctx.restore();
+
+        // Dotted Red Peak Envelope z_peak(x)
+        ctx.save(); ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.8; ctx.setLineDash([2, 4]);
+        ctx.beginPath();
+        pts.forEach(function (p, i) {
+          const px = xToPx(p.x), py = zToPy(p.zb + p.hPk * exag);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke(); ctx.restore();
+
+        // Live Water Surface Line
+        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        pts.forEach(function (p, i) {
+          const px = xToPx(p.x), py = zToPy(p.zb + p.hNow * exag);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        // Bed Line
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        pts.forEach(function (p, i) {
+          if (i === 0) ctx.moveTo(xToPx(p.x), zToPy(p.zb)); else ctx.lineTo(xToPx(p.x), zToPy(p.zb));
+        });
+        ctx.stroke();
+
+        // Vertical Junction Marker highlighting Kinematic Depth Step
+        const jpx = xToPx(xJunc);
+        ctx.save();
+        ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 2.0; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(jpx, padT); ctx.lineTo(jpx, padT + plotH); ctx.stroke();
+        ctx.restore();
+        const hUpJ = rUp.h[nIdx][rUp.J], hDnJ = rDn.h[nIdx][0];
+        const jLbl = 'Junction (Δh = ' + (hDnJ - hUpJ >= 0 ? '+' : '') + (hDnJ - hUpJ).toFixed(2) + 'm)';
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        const jlw = ctx.measureText(jLbl).width + 12;
+        ctx.fillStyle = '#fff7ed'; ctx.fillRect(jpx - jlw / 2, padT + 6, jlw, 18);
+        ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 1; ctx.strokeRect(jpx - jlw / 2, padT + 6, jlw, 18);
+        ctx.fillStyle = '#9a3412'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(jLbl, jpx, padT + 15);
+
+        ctx.restore();
+
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2; ctx.strokeRect(padL, padT, plotW, plotH);
+        ctx.fillStyle = '#0f172a'; ctx.font = '700 11px Inter, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText('Reach ' + rUp.id + ' (' + rUp.meta.role + ')  →  Reach ' + rDn.id + ' (' + rDn.meta.role + ')   [Depth Exag: ' + exag + '×]', padL, 8);
+        ctx.fillStyle = '#334155'; ctx.font = '600 10.5px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('Cumulative Path Distance, x (m)  (Total L = ' + totalL.toFixed(0) + ' m)', padL + plotW * 0.5, cssH - 4);
+      }
+
+      // =======================================================================
+      // 8. SECTION D: ANIMATED CROSS-SECTIONAL VIEW GRID
+      // =======================================================================
+      function getCrossSectionItems() {
+        if (!sol) return [];
+        const items = [];
+        if (csFilter === 'key') {
+          if (sol.topology === 'confluence') {
+            items.push({ k: 1, j: 0, tag: 'R1 Inlet' });
+            items.push({ k: 1, j: sol.reaches[1].J, tag: 'R1 → Junc' });
+            items.push({ k: 2, j: sol.reaches[2].J, tag: 'R2 → Junc' });
+            items.push({ k: 3, j: 0, tag: 'Junc → R3' });
+            items.push({ k: 3, j: sol.reaches[3].J, tag: 'R3 Outlet' });
+          } else {
+            items.push({ k: 1, j: 0, tag: 'R1 Inlet' });
+            items.push({ k: 1, j: sol.reaches[1].J, tag: 'R1 → Junc' });
+            items.push({ k: 2, j: 0, tag: 'Junc → R2' });
+            items.push({ k: 3, j: 0, tag: 'Junc → R3' });
+            items.push({ k: 2, j: sol.reaches[2].J, tag: 'R2 Outlet' });
+            items.push({ k: 3, j: sol.reaches[3].J, tag: 'R3 Outlet' });
+          }
+        } else {
+          const k = parseInt(csFilter, 10);
+          const r = sol.reaches[k];
+          for (let j = 0; j <= r.J; j++) {
+            items.push({ k: k, j: j, tag: j === 0 ? 'x₀' : (j === r.J ? 'x_J' + k : 'x_' + j) });
+          }
+        }
+        return items;
+      }
+
+      function buildCrossSectionGrid() {
+        if (!sol) return;
+        const items = getCrossSectionItems();
+        const wrap = $('crossSectionsGrid');
+        wrap.innerHTML = '';
+        csCards = [];
+
+        items.forEach(function (it) {
+          const r = sol.reaches[it.k];
+          const card = document.createElement('div');
+          card.className = 'bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col transition';
+          card.innerHTML =
+            '<div class="px-3 py-2 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-1">' +
+              '<div class="flex items-center gap-1.5">' +
+                '<span class="w-2.5 h-2.5 rounded-full" style="background:' + r.meta.color + '"></span>' +
+                '<span class="text-xs font-bold font-mono text-slate-900">R' + it.k + ' x<sub>' + it.j + '</sub></span>' +
+                '<span class="text-[10px] font-mono text-slate-400">(' + r.x[it.j].toFixed(0) + 'm)</span>' +
+              '</div>' +
+              '<div class="flex items-center gap-1">' +
+                '<span class="cs-pk-badge hidden px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-600 text-white">PEAK</span>' +
+                '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">' + it.tag + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="p-2 bg-slate-50/40"><canvas class="w-full h-[132px] block rounded-lg bg-slate-50 border border-slate-100"></canvas></div>' +
+            '<div class="px-3 py-2 border-t border-slate-100 bg-white grid grid-cols-3 gap-1 text-[10px] font-mono tabular-nums">' +
+              '<div>h:<strong class="cs-h text-sky-800 ml-0.5">--</strong></div>' +
+              '<div class="text-amber-800">h₀:<strong>' + r.h[0][it.j].toFixed(2) + 'm</strong></div>' +
+              '<div class="text-red-700">pk:<strong>' + r.hPeakSec[it.j].toFixed(2) + 'm</strong></div>' +
+              '<div>Q:<strong class="cs-q text-slate-800 ml-0.5">--</strong></div>' +
+              '<div>V:<span class="cs-v text-slate-700 ml-0.5">--</span></div>' +
+              '<div>c:<span class="cs-c text-slate-700 ml-0.5">--</span></div>' +
+            '</div>';
+          wrap.appendChild(card);
+          csCards.push({
+            k: it.k, j: it.j, card: card,
+            canvas: card.querySelector('canvas'),
+            pkBadge: card.querySelector('.cs-pk-badge'),
+            elH: card.querySelector('.cs-h'), elQ: card.querySelector('.cs-q'),
+            elV: card.querySelector('.cs-v'), elC: card.querySelector('.cs-c')
+          });
+        });
+      }
+
+      function drawCrossSectionOnCtx(ctx, x0, y0, w, h, opts) {
+        ctx.save();
+        ctx.translate(x0, y0);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, w, h);
+
+        const padL = 20, padR = 20, padT = 16, padB = 20;
+        const chanW = Math.max(40, w - padL - padR);
+        const chanTop = padT, chanBot = h - padB, chanH = Math.max(30, chanBot - chanTop);
+        const maxY = Math.max(0.5, opts.maxY);
+        const dToY = function (d) { return chanBot - Math.max(0, Math.min(1.04, d / maxY)) * chanH; };
+
+        // Live Water Polygon
+        const wy = dToY(opts.hNow);
+        const grad = ctx.createLinearGradient(0, wy, 0, chanBot);
+        grad.addColorStop(0, 'rgba(125, 211, 252, 0.9)');
+        grad.addColorStop(1, 'rgba(2, 132, 199, 0.78)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(padL, wy, chanW, chanBot - wy);
+        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(padL, wy); ctx.lineTo(padL + chanW, wy); ctx.stroke();
+
+        // Dashed Amber Initial h0
+        const y0Px = dToY(opts.h0);
+        ctx.save(); ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(padL, y0Px); ctx.lineTo(padL + chanW, y0Px); ctx.stroke();
+        ctx.restore();
+
+        // Dotted Red Peak h_peak
+        const yPkPx = dToY(opts.hPeak);
+        ctx.save(); ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.8; ctx.setLineDash([2, 4]);
+        ctx.beginPath(); ctx.moveTo(padL, yPkPx); ctx.lineTo(padL + chanW, yPkPx); ctx.stroke();
+        ctx.restore();
+
+        // Banks & Bed
+        ctx.fillStyle = '#e7d5be';
+        ctx.fillRect(0, chanTop, padL, h - chanTop);
+        ctx.fillRect(padL + chanW, chanTop, padR, h - chanTop);
+        ctx.fillRect(0, chanBot, w, padB);
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, chanTop); ctx.lineTo(padL, chanTop); ctx.lineTo(padL, chanBot);
+        ctx.lineTo(padL + chanW, chanBot); ctx.lineTo(padL + chanW, chanTop); ctx.lineTo(w, chanTop);
+        ctx.stroke();
+
+        ctx.fillStyle = '#78350f'; ctx.font = '600 9.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('B = ' + opts.B.toFixed(0) + ' m', w * 0.5, chanBot + padB * 0.55);
+        ctx.restore();
+      }
+
+      function renderCrossSections(nIdx) {
+        if (!sol) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const maxY = Math.max(0.5, sol.globalMaxH * 1.25);
+
+        csCards.forEach(function (c) {
+          const r = sol.reaches[c.k];
+          const hNow = r.h[nIdx][c.j], h0 = r.h[0][c.j], hPk = r.hPeakSec[c.j];
+          const cssW = c.canvas.clientWidth || 220, cssH = c.canvas.clientHeight || 132;
+          if (c.canvas.width !== Math.round(cssW * dpr) || c.canvas.height !== Math.round(cssH * dpr)) {
+            c.canvas.width = Math.round(cssW * dpr); c.canvas.height = Math.round(cssH * dpr);
+          }
+          const ctx = c.canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawCrossSectionOnCtx(ctx, 0, 0, cssW, cssH, { hNow: hNow, h0: h0, hPeak: hPk, maxY: maxY, B: r.B });
+
+          c.elH.textContent = hNow.toFixed(2) + 'm';
+          c.elQ.textContent = r.Q[nIdx][c.j].toFixed(1);
+          c.elV.textContent = r.V[nIdx][c.j].toFixed(2);
+          c.elC.textContent = r.c[nIdx][c.j].toFixed(2);
+          const isPk = hPk > h0 + 0.01 && Math.abs(hNow - hPk) <= 0.015;
+          c.card.classList.toggle('peak-card-active', isPk);
+          c.pkBadge.classList.toggle('hidden', !isPk);
+        });
+      }
+
+      // =======================================================================
+      // 9. SECTION E: INTERACTIVE SPACE-TIME GRIDDED DISCRETIZATION DIAGRAM
+      // =======================================================================
+      function drawBraceH(ctx, x1, x2, y, d, col) {
+        const mid = 0.5 * (x1 + x2), r = Math.min(10, Math.abs(x2 - x1) * 0.12);
+        ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x1, y + d); ctx.quadraticCurveTo(x1, y, x1 + r, y);
+        ctx.lineTo(mid - r, y); ctx.quadraticCurveTo(mid, y, mid, y - d);
+        ctx.quadraticCurveTo(mid, y, mid + r, y); ctx.lineTo(x2 - r, y);
+        ctx.quadraticCurveTo(x2, y, x2, y + d); ctx.stroke(); ctx.restore();
+      }
+      function drawBraceV(ctx, y1, y2, x, d, col) {
+        const mid = 0.5 * (y1 + y2), r = Math.min(10, Math.abs(y2 - y1) * 0.12);
+        ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x - d, y1); ctx.quadraticCurveTo(x, y1, x, y1 + r);
+        ctx.lineTo(x, mid - r); ctx.quadraticCurveTo(x, mid, x + d, mid);
+        ctx.quadraticCurveTo(x, mid, x, mid + r); ctx.lineTo(x, y2 - r);
+        ctx.quadraticCurveTo(x, y2, x - d, y2); ctx.stroke(); ctx.restore();
+      }
+
+      function drawDiscretizationOnCanvas(canvas, k, opts) {
+        if (!sol || !canvas) return;
+        const o = opts || {};
+        const r = sol.reaches[k];
+        const vKey = o.valKey || $('gridValSelect').value || 'Q';
+        const showVals = o.showVals !== undefined ? o.showVals : $('chkGridValues').checked;
+        const showStenc = o.showStenc !== undefined ? o.showStenc : $('chkGridStencil').checked;
+        const isJuncFed = (sol.topology === 'confluence' && k === 3) || (sol.topology === 'bifurcation' && (k === 2 || k === 3));
+
+        // Sample evenly if grid is large
+        function sampleIdx(total, maxC) {
+          const arr = [];
+          if (total <= maxC) { for (let i = 0; i < total; i++) arr.push(i); return arr; }
+          for (let i = 0; i < maxC; i++) {
+            const idx = Math.round(i * (total - 1) / (maxC - 1));
+            if (!arr.length || arr[arr.length - 1] !== idx) arr.push(idx);
+          }
+          return arr;
+        }
+        const xList = sampleIdx(r.J + 1, 11);
+        const tList = sampleIdx(sol.N + 1, 10);
+
+        const cellW = showVals ? 76 : 58, cellH = showVals ? 44 : 38;
+        const mL = 96, mR = 118, mT = 132, mB = 82;
+        const gridW = Math.max(1, xList.length - 1) * cellW;
+        const gridH = Math.max(1, tList.length - 1) * cellH;
+        const cssW = Math.max(780, mL + gridW + mR);
+        const cssH = Math.max(440, mT + gridH + mB);
+        const dpr = o.dpr || Math.min(2, window.devicePixelRatio || 1);
+
+        canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+        if (o.updateHitTargets) { canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px'; }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cssW, cssH);
+
+        const ox = mL, oy = mT + gridH;
+        const colX = function (i) { return ox + i * cellW; };
+        const rowY = function (i) { return oy - i * cellH; };
+
+        ctx.fillStyle = '#f2faf1'; ctx.fillRect(ox, mT, gridW, gridH);
+
+        // Top-Left Legend
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(14, 10, 215, 76);
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.2; ctx.strokeRect(14, 10, 215, 76);
+        ctx.font = '600 10.5px Inter, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#0ea5e9'; ctx.fillRect(24, 21, 10, 10); ctx.fillStyle = '#0f172a'; ctx.fillText('Initial Condition (n = 0)', 42, 26);
+        ctx.fillStyle = isJuncFed ? '#ea580c' : '#7e22ce'; ctx.fillRect(24, 42, 10, 10); ctx.fillStyle = '#0f172a'; ctx.fillText(isJuncFed ? 'Junction-Fed BC (j = 0)' : 'Upstream Inflow BC (j = 0)', 42, 47);
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(29, 68, 5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.stroke();
+        ctx.fillStyle = '#0f172a'; ctx.fillText('Computed Interior Node', 42, 68);
+
+        // Top-Right Orange Summary Box (Standardized J_k+1 & N+1)
+        const sumW = 220, sumH = 52, sumX = ox + gridW - sumW + 12, sumY = 12;
+        ctx.fillStyle = '#ea580c'; ctx.fillRect(sumX, sumY, sumW, sumH);
+        ctx.strokeStyle = '#9a3412'; ctx.lineWidth = 1.4; ctx.strokeRect(sumX, sumY, sumW, sumH);
+        ctx.fillStyle = '#ffffff'; ctx.font = '700 12px Inter, sans-serif';
+        ctx.fillText('J' + k + '+1 = ' + (r.J + 1) + ' nodes in space', sumX + 12, sumY + 17);
+        ctx.fillText('N+1 = ' + (sol.N + 1) + ' nodes in time', sumX + 12, sumY + 36);
+
+        // Top & Right Green Braces (J_k and N intervals)
+        drawBraceH(ctx, ox, ox + gridW, mT - 16, 7, '#16a34a');
+        const topTxt = 'J' + k + ' = ' + r.J + ' spatial intervals (Δx' + k + ' = ' + r.dx.toFixed(0) + ' m)';
+        ctx.font = '600 11px Inter, sans-serif';
+        const tw = ctx.measureText(topTxt).width + 18;
+        const tx = Math.max(238, ox + gridW * 0.5 - tw * 0.5);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(tx, mT - 48, tw, 23);
+        ctx.strokeStyle = '#16a34a'; ctx.strokeRect(tx, mT - 48, tw, 23);
+        ctx.fillStyle = '#14532d'; ctx.textAlign = 'center'; ctx.fillText(topTxt, tx + tw * 0.5, mT - 36.5);
+
+        drawBraceV(ctx, mT, oy, ox + gridW + 30, 7, '#16a34a');
+        ctx.save(); ctx.translate(ox + gridW + 72, mT + gridH * 0.5); ctx.rotate(-Math.PI / 2);
+        const rTxt = 'N = ' + sol.N + ' time intervals (Δt = ' + sol.dtMin + ' min)';
+        const rw = ctx.measureText(rTxt).width + 18;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-rw * 0.5, -11.5, rw, 23);
+        ctx.strokeStyle = '#16a34a'; ctx.strokeRect(-rw * 0.5, -11.5, rw, 23);
+        ctx.fillStyle = '#14532d'; ctx.fillText(rTxt, 0, 0); ctx.restore();
+
+        // Grid lines
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+        for (let i = 0; i < xList.length; i++) { ctx.beginPath(); ctx.moveTo(colX(i), mT); ctx.lineTo(colX(i), oy); ctx.stroke(); }
+        for (let i = 0; i < tList.length; i++) { ctx.beginPath(); ctx.moveTo(ox, rowY(i)); ctx.lineTo(ox + gridW + 12, rowY(i)); ctx.stroke(); }
+
+        // Resolve nearest visible index to selected node
+        let selK = 1, selR = 1, bd = 1e9;
+        xList.forEach(function (jv, idx) { if (Math.abs(jv - gridSelectedNode.j) < bd) { bd = Math.abs(jv - gridSelectedNode.j); selK = idx; } });
+        bd = 1e9;
+        tList.forEach(function (nv, idx) { if (Math.abs(nv - gridSelectedNode.n) < bd) { bd = Math.abs(nv - gridSelectedNode.n); selR = idx; } });
+        if (selK === 0 && xList.length > 1) selK = 1;
+        if (selR === 0 && tList.length > 1) selR = 1;
+
+        // Active Stencil Overlay (BTBS vs FTBS)
+        if (showStenc && selK > 0 && selR > 0) {
+          const xL = colX(selK - 1), xC = colX(selK), yP = rowY(selR - 1), yC = rowY(selR);
+          ctx.save();
+          if (sol.scheme === 'btbs') {
+            ctx.fillStyle = 'rgba(79, 70, 229, 0.20)';
+            ctx.beginPath(); ctx.moveTo(xL, yC); ctx.lineTo(xC, yC); ctx.lineTo(xC, yP); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#4338ca'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(xL, yC); ctx.lineTo(xC, yC); ctx.lineTo(xC, yP); ctx.stroke();
+          } else {
+            ctx.fillStyle = 'rgba(2, 132, 199, 0.20)';
+            ctx.beginPath(); ctx.moveTo(xL, yP); ctx.lineTo(xC, yP); ctx.lineTo(xC, yC); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(xL, yP); ctx.lineTo(xC, yP); ctx.lineTo(xC, yC); ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Axes ticks
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        xList.forEach(function (j, idx) {
+          ctx.fillStyle = idx === selK ? '#c2410c' : '#1e293b';
+          ctx.fillText(j === 0 ? 'j=0' : (j === r.J ? 'j=J' + k : 'j=' + j), colX(idx), oy + 8);
+          ctx.fillStyle = '#64748b'; ctx.fillText(r.x[j].toFixed(0) + 'm', colX(idx), oy + 21);
+        });
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        tList.forEach(function (n, idx) {
+          ctx.fillStyle = idx === selR ? '#c2410c' : '#1e293b';
+          ctx.fillText((n === 0 ? 'n=0' : (n === sol.N ? 'n=N' : 'n=' + n)) + ' (' + sol.timesMin[n].toFixed(0) + 'm)', ox - 10, rowY(idx));
+        });
+
+        // Nodes & Values
+        if (o.updateHitTargets) gridHitTargets = [];
+        for (let ri = 0; ri < tList.length; ri++) {
+          const n = tList[ri], y = rowY(ri);
+          for (let ki = 0; ki < xList.length; ki++) {
+            const j = xList[ki], x = colX(ki);
+            const isSel = (ki === selK && ri === selR);
+            const isHov = o.updateHitTargets && gridHoverNode && gridHoverNode.j === j && gridHoverNode.n === n;
+            if (isHov) {
+              ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2);
+              ctx.fillStyle = 'rgba(2, 132, 199, 0.22)'; ctx.fill();
+            }
+            ctx.beginPath(); ctx.arc(x, y, isSel ? 7.2 : 5.2, 0, Math.PI * 2);
+            ctx.fillStyle = n === 0 ? '#0ea5e9' : (j === 0 ? (isJuncFed ? '#ea580c' : '#7e22ce') : (isSel ? '#fb923c' : '#facc15'));
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.3; ctx.stroke();
+
+            if (showVals) {
+              const val = r[vKey][n][j];
+              const str = val.toFixed(vKey === 'Q' ? 1 : 2);
+              ctx.font = (isSel ? '700 ' : '600 ') + '9px "JetBrains Mono", monospace';
+              const wTxt = ctx.measureText(str).width;
+              ctx.fillStyle = isSel ? '#fff7ed' : 'rgba(255,255,255,0.88)';
+              ctx.fillRect(x + 7, y - 16, wTxt + 4, 11);
+              ctx.fillStyle = isSel ? '#c2410c' : '#1e293b';
+              ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+              ctx.fillText(str, x + 9, y - 10.5);
+            }
+            if (o.updateHitTargets) gridHitTargets.push({ x: x, y: y, j: j, n: n });
+          }
+        }
+
+        const sj = xList[selK], sn = tList[selR];
+        const callTxt = 'Reach ' + k + ' (' + r.meta.role + ') — Selected (j=' + sj + ', n=' + sn + '): Q=' + r.Q[sn][sj].toFixed(2) + ' m³/s, h=' + r.h[sn][sj].toFixed(3) + ' m [' + sol.scheme.toUpperCase() + ']';
+        ctx.font = '700 11px "JetBrains Mono", monospace';
+        const cw = Math.min(cssW - 32, ctx.measureText(callTxt).width + 20);
+        ctx.fillStyle = '#fff7ed'; ctx.fillRect(ox + gridW * 0.5 - cw * 0.5, oy + 42, cw, 26);
+        ctx.strokeStyle = '#ea580c'; ctx.strokeRect(ox + gridW * 0.5 - cw * 0.5, oy + 42, cw, 26);
+        ctx.fillStyle = '#9a3412'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(callTxt, ox + gridW * 0.5, oy + 55);
+      }
+
+      function renderDiscretizationDiagram() {
+        drawDiscretizationOnCanvas($('discretizationCanvas'), gridReachId, { updateHitTargets: true });
+      }
+
+      // =======================================================================
+      // 10. TABULAR DATA & CSV EXPORTS
+      // =======================================================================
+      function renderResultsTable() {
+        if (!sol) return;
+        const r = sol.reaches[tblReachId];
+        const mat = r[tblVar];
+        const dec = tblVar === 'Q' ? 2 : 3;
+        $('tableMeta').textContent = 'Reach ' + r.id + ' (' + r.meta.role + ') • ' + tblVar + ' • x₀ to x_J' + r.id + ' (' + (r.J + 1) + ' nodes) • N+1 = ' + (sol.N + 1) + ' time levels';
+
+        let th = '<tr><th class="sticky-corner bg-slate-100 text-slate-700 font-bold py-2 px-3 border-b border-r text-left">t (min)</th>';
+        for (let j = 0; j <= r.J; j++) {
+          th += '<th class="sticky-header bg-slate-100 text-slate-700 font-bold py-2 px-3 border-b border-r whitespace-nowrap">x' + j + ' (' + r.x[j].toFixed(0) + 'm)</th>';
+        }
+        th += '</tr>';
+        $('resultsThead').innerHTML = th;
+
+        const frag = document.createDocumentFragment();
+        for (let n = 0; n <= sol.N; n++) {
+          const tr = document.createElement('tr');
+          tr.className = n === 0 ? 'bg-sky-50/60' : 'hover:bg-slate-50';
+          const td0 = document.createElement('td');
+          td0.className = 'sticky-col bg-slate-50 font-semibold text-slate-700 py-1.5 px-3 border-r text-left';
+          td0.textContent = sol.timesMin[n].toFixed(1);
+          tr.appendChild(td0);
+          for (let j = 0; j <= r.J; j++) {
+            const td = document.createElement('td');
+            td.className = 'py-1.5 px-3 border-r border-slate-100 text-slate-700';
+            td.textContent = mat[n][j].toFixed(dec);
+            tr.appendChild(td);
+          }
+          frag.appendChild(tr);
+        }
+        $('resultsTbody').innerHTML = '';
+        $('resultsTbody').appendChild(frag);
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      // =======================================================================
+      // 11. SYNCHRONIZED PLAYBACK LOOP
+      // =======================================================================
+      function renderFrame(nIdx) {
+        if (!sol) return;
+        currentFrame = Math.max(0, Math.min(sol.N, nIdx));
+        $('timeScrubber').value = String(currentFrame);
+        $('timeReadout').textContent = 'n = ' + currentFrame + ' / ' + sol.N + ' • t = ' + sol.timesMin[currentFrame].toFixed(1) + ' min';
+        drawNetworkMapOnCanvas($('networkCanvas'), currentFrame, { updateHitTargets: true });
+        drawHydrographOnCanvas($('hydroCanvas'), { isInteractive: true });
+        drawLongitudinalProfile($('longitudinalCanvas'), currentFrame, {});
+        renderCrossSections(currentFrame);
+      }
+
+      function startAnimationLoop() {
+        if (animRafId !== null) cancelAnimationFrame(animRafId);
+        animLastTs = performance.now();
+        animAccum = 0;
+        function tick(now) {
+          const dtReal = Math.min(0.1, (now - animLastTs) / 1000);
+          animLastTs = now;
+          if (sol && isPlaying) {
+            animPhase = (animPhase + dtReal * 0.45 * animSpeed) % 1.0;
+            animAccum += dtReal * 8 * animSpeed;
+            if (animAccum >= 1) {
+              const step = Math.floor(animAccum);
+              animAccum -= step;
+              renderFrame((currentFrame + step) % (sol.N + 1));
+            } else {
+              drawNetworkMapOnCanvas($('networkCanvas'), currentFrame, { updateHitTargets: true });
+            }
+          }
+          animRafId = requestAnimationFrame(tick);
+        }
+        animRafId = requestAnimationFrame(tick);
+      }
+
+      // =======================================================================
+      // 12. COMPLETE TEXTBOOK PDF REPORT GENERATOR (A4 PORTRAIT)
+      // =======================================================================
+      async function exportTextbookPdf() {
+        if (!sol) return;
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          $('pdfStatus').textContent = 'Offline notice: jsPDF CDN could not be loaded. Connect to the internet to export PDF.';
+          $('pdfStatus').classList.remove('hidden');
+          return;
+        }
+        $('btnExportPdf').disabled = true;
+        $('btnExportPdfLabel').textContent = 'Generating A4 PDF...';
+        $('pdfStatus').textContent = 'Rendering high-DPI figures and tables...';
+        $('pdfStatus').classList.remove('hidden');
+        await new Promise(function (r) { setTimeout(r, 30); });
+
+        try {
+          const jsPDF = window.jspdf.jsPDF;
+          const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+          const pageW = 210, pageH = 297, mL = 14, mR = 14, mT = 18, mB = 16, cW = pageW - mL - mR;
+
+          function secHead(title, y) {
+            doc.setFillColor(240, 247, 255); doc.setDrawColor(186, 224, 253);
+            doc.roundedRect(mL, y, cW, 8, 1.5, 1.5, 'FD');
+            doc.setFillColor(15, 23, 42); doc.rect(mL, y, 2.4, 8, 'F');
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(9.8); doc.setTextColor(15, 23, 42);
+            doc.text(title, mL + 5, y + 5.4);
+            return y + 11;
+          }
+
+          function addCanvasImg(c, y, maxH) {
+            const asp = c.width / Math.max(1, c.height);
+            let dw = cW, dh = dw / asp;
+            if (dh > maxH) { dh = maxH; dw = dh * asp; }
+            const xOff = mL + (cW - dw) * 0.5;
+            doc.addImage(c.toDataURL('image/png'), 'PNG', xOff, y, dw, dh, undefined, 'FAST');
+            doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.25); doc.rect(xOff, y, dw, dh);
+            return y + dh + 5;
+          }
+
+          function drawTable(hdrs, rows, yStart, widths) {
+            let y = yStart;
+            const rH = 5.4;
+            function drawH() {
+              doc.setFillColor(15, 23, 42); doc.rect(mL, y, cW, 6.2, 'F');
+              doc.setFont('helvetica', 'bold'); doc.setFontSize(7.2); doc.setTextColor(255, 255, 255);
+              let cx = mL;
+              hdrs.forEach(function (h, i) { doc.text(String(h), cx + widths[i] * 0.5, y + 4.3, { align: 'center' }); cx += widths[i]; });
+              y += 6.2;
+            }
+            drawH();
+            doc.setFont('courier', 'normal'); doc.setFontSize(7.1);
+            for (let r = 0; r < rows.length; r++) {
+              if (y + rH > pageH - mB) { doc.addPage(); y = mT; drawH(); doc.setFont('courier', 'normal'); doc.setFontSize(7.1); }
+              if (r % 2 === 1) { doc.setFillColor(248, 250, 252); doc.rect(mL, y, cW, rH, 'F'); }
+              doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.15); doc.rect(mL, y, cW, rH);
+              doc.setTextColor(30, 41, 59);
+              let cx = mL;
+              rows[r].forEach(function (v, i) { doc.text(String(v), cx + widths[i] - 1.4, y + 3.8, { align: 'right' }); cx += widths[i]; });
+              y += rH;
+            }
+            return y + 4;
+          }
+
+          let firstPageUsed = false;
+          if ($('chkPdfSummary').checked) {
+            firstPageUsed = true;
+            doc.setFillColor(15, 23, 42); doc.rect(0, 0, pageW, 32, 'F');
+            doc.setFillColor(2, 132, 199); doc.rect(0, 32, pageW, 1.8, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+            doc.text('Multi-Channel 1D Kinematic Wave Routing Report (v1.0)', mL, 13.5);
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(226, 232, 240);
+            doc.text('Topology: ' + (sol.topology === 'confluence' ? '2-to-1 Confluence' : '1-to-2 Bifurcation') + '  |  Scheme: ' + sol.scheme.toUpperCase() + '  |  N+1 = ' + (sol.N + 1), mL, 21);
+            doc.setFontSize(7.8);
+            doc.text('Generated: ' + new Date().toLocaleString() + '  |  Mass Balance Error: ' + sol.massErrPct.toFixed(3) + '%  |  Global Cr_max = ' + sol.globalMaxCr.toFixed(2), mL, 27.5);
+
+            let y = 40;
+            y = secHead('1. Network Reach Parameters & Peak Hydraulics', y);
+            const rRows = [];
+            for (let k = 1; k <= 3; k++) {
+              const r = sol.reaches[k];
+              rRows.push([
+                'R' + k + ' (' + r.meta.role.slice(0, 8) + ')', r.L.toFixed(0), r.J + ' (' + r.dx.toFixed(0) + 'm)',
+                r.B.toFixed(0), r.S0.toFixed(4), r.nM.toFixed(3), r.qPeakSec[r.J].toFixed(2), r.hPeakSec[r.J].toFixed(3), r.maxCr.toFixed(2)
+              ]);
+            }
+            y = drawTable(['Reach', 'L(m)', 'Jk(dx)', 'B(m)', 'S0', 'n_M', 'Out Q_pk', 'Out h_pk', 'Cr_max'], rRows, y, [28, 16, 24, 14, 18, 14, 24, 24, 20]);
+
+            y = secHead('2. Global KPIs & Junction Summary', y + 2);
+            drawTable(
+              ['Metric', 'Value', 'Metric', 'Value'],
+              [
+                ['Topology', sol.topology === 'confluence' ? '2-to-1 Confluence' : '1-to-2 Bifurcation', 'Numerical Scheme', sol.scheme.toUpperCase()],
+                ['Total Time / dt', sol.Tmin + ' / ' + sol.dtMin + ' min', 'Time Grid (N+1)', (sol.N + 1) + ' levels (N=' + sol.N + ')'],
+                ['Junction Peak Q', sol.juncPeakQ.toFixed(2) + ' m3/s', 'Junction Peak t', sol.juncPeakT.toFixed(1) + ' min'],
+                ['Global h_max / V_max', sol.globalMaxH.toFixed(3) + ' m / ' + sol.globalMaxV.toFixed(2) + ' m/s', 'Mass Balance Err', sol.massErrPct.toFixed(3) + ' %']
+              ],
+              y, [45, 46, 45, 46]
+            );
+          }
+
+          if ($('chkPdfNetHydro').checked) {
+            if (firstPageUsed) doc.addPage();
+            firstPageUsed = true;
+            let y = mT;
+            y = secHead('3. Multi-Channel Network Map (at Junction Peak t = ' + sol.juncPeakT.toFixed(1) + ' min)', y);
+            const pkN = Math.round(sol.juncPeakT / sol.dtMin);
+            const tmpN = document.createElement('canvas');
+            drawNetworkMapOnCanvas(tmpN, Math.min(sol.N, pkN), { dpr: 2, cssW: 720, cssH: 360 });
+            y = addCanvasImg(tmpN, y, 105);
+
+            y = secHead('4. Multi-Channel Discharge Hydrographs Q(t)', y + 2);
+            const tmpH = document.createElement('canvas');
+            drawHydrographOnCanvas(tmpH, { dpr: 2, cssW: 800, cssH: 360, varKey: 'Q' });
+            addCanvasImg(tmpH, y, 115);
+          }
+
+          if ($('chkPdfLongCs').checked) {
+            if (firstPageUsed) doc.addPage();
+            firstPageUsed = true;
+            let y = mT;
+            const pkN = Math.min(sol.N, Math.round(sol.juncPeakT / sol.dtMin));
+            y = secHead('5. Longitudinal Wave Profile (at t = ' + sol.timesMin[pkN].toFixed(1) + ' min)', y);
+            const tmpL = document.createElement('canvas');
+            drawLongitudinalProfile(tmpL, pkN, { dpr: 2, cssW: 860, cssH: 320 });
+            y = addCanvasImg(tmpL, y, 95);
+
+            y = secHead('6. Key Cross-Sections (Dashed: Initial h0 • Dotted: Section Peak h_peak)', y + 2);
+            const csCanvas = document.createElement('canvas');
+            const items = getCrossSectionItems().slice(0, 6);
+            const cols = 3, rows = Math.ceil(items.length / cols);
+            csCanvas.width = 760; csCanvas.height = rows * 165 + 16;
+            const cctx = csCanvas.getContext('2d');
+            cctx.fillStyle = '#ffffff'; cctx.fillRect(0, 0, csCanvas.width, csCanvas.height);
+            items.forEach(function (it, idx) {
+              const r = sol.reaches[it.k];
+              const col = idx % cols, row = Math.floor(idx / cols);
+              const x = 10 + col * 250, cy = 8 + row * 160;
+              drawCrossSectionOnCtx(cctx, x, cy + 16, 236, 134, {
+                hNow: r.h[pkN][it.j], h0: r.h[0][it.j], hPeak: r.hPeakSec[it.j],
+                maxY: sol.globalMaxH * 1.25, B: r.B
+              });
+              cctx.fillStyle = '#0f172a'; cctx.font = '700 10px "JetBrains Mono", monospace';
+              cctx.textAlign = 'left'; cctx.fillText('R' + it.k + ' x' + it.j + ' (' + it.tag + ') h_pk=' + r.hPeakSec[it.j].toFixed(2) + 'm', x + 2, cy + 11);
+            });
+            addCanvasImg(csCanvas, y, pageH - mB - y - 4);
+          }
+
+          if ($('chkPdfGrid').checked) {
+            if (firstPageUsed) doc.addPage();
+            firstPageUsed = true;
+            let y = mT;
+            y = secHead('7. Space-Time Gridded Discretization Diagram — Reach ' + gridReachId + ' (J' + gridReachId + '+1 / N+1)', y);
+            const tmpG = document.createElement('canvas');
+            drawDiscretizationOnCanvas(tmpG, gridReachId, { dpr: 2, showVals: true, showStenc: true, valKey: 'Q' });
+            addCanvasImg(tmpG, y, 220);
+          }
+
+          if ($('chkPdfTables').checked) {
+            if (firstPageUsed) doc.addPage();
+            let y = mT;
+            y = secHead('8. Network Outlet & Junction Discharge Summary Table Q (m3/s)', y);
+            const tRows = [];
+            for (let n = 0; n <= sol.N; n++) {
+              tRows.push([
+                sol.timesMin[n].toFixed(1),
+                sol.reaches[1].Q[n][0].toFixed(2),
+                sol.reaches[1].Q[n][sol.reaches[1].J].toFixed(2),
+                sol.reaches[2].Q[n][sol.reaches[2].J].toFixed(2),
+                sol.qJuncArr[n].toFixed(2),
+                sol.reaches[3].Q[n][sol.reaches[3].J].toFixed(2)
+              ]);
+            }
+            drawTable(['t(m)', 'R1 In', 'R1 Out', 'R2 Out', 'Q_junc', 'R3 Out'], tRows, y, [22, 32, 32, 32, 32, 32]);
+          }
+
+          const nPages = doc.internal.getNumberOfPages();
+          for (let pg = 1; pg <= nPages; pg++) {
+            doc.setPage(pg);
+            doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.2);
+            doc.line(mL, pageH - 11, pageW - mR, pageH - 11);
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(100, 116, 139);
+            doc.text('Multi-Channel 1D Kinematic Wave Routing Solver (v1.0 Final)  |  SI Units', mL, pageH - 7.2);
+            doc.text('Page ' + pg + ' of ' + nPages, pageW - mR, pageH - 7.2, { align: 'right' });
+          }
+
+          doc.save('multi_channel_kinematic_wave_' + sol.topology + '_v1.0.pdf');
+          $('pdfStatus').textContent = 'A4 Textbook PDF Report exported successfully (' + nPages + ' pages).';
+        } catch (err) {
+          $('pdfStatus').textContent = 'PDF Export Error: ' + (err && err.message ? err.message : String(err));
+        } finally {
+          $('btnExportPdf').disabled = false;
+          $('btnExportPdfLabel').textContent = 'Export Complete Textbook PDF Report';
+        }
+      }
+
+      // =======================================================================
+      // 13. PRESETS & EVENT WIRING
+      // =======================================================================
+      function applyPreset(name) {
+        if (name === 'lagged_conf') {
+          topology = 'confluence';
+          $('inputTotalTime').value = '240'; $('inputDt').value = '5'; $('inputQPoint').value = '0';
+          $('r1_L').value = '4000'; $('r1_J').value = '10'; $('r1_B').value = '30'; $('r1_S0').value = '0.002'; $('r1_n').value = '0.035'; $('r1_qL').value = '0';
+          $('r2_L').value = '3500'; $('r2_J').value = '10'; $('r2_B').value = '25'; $('r2_S0').value = '0.0018'; $('r2_n').value = '0.035'; $('r2_qL').value = '0';
+          $('r3_L').value = '5000'; $('r3_J').value = '10'; $('r3_B').value = '50'; $('r3_S0').value = '0.0012'; $('r3_n').value = '0.032'; $('r3_qL').value = '0';
+          $('in1_Qbase').value = '10'; $('in1_Qpeak').value = '85'; $('in1_tStart').value = '15'; $('in1_tPeak').value = '60'; $('in1_tEnd').value = '150';
+          $('in2_Qbase').value = '8'; $('in2_Qpeak').value = '65'; $('in2_tStart').value = '40'; $('in2_tPeak').value = '100'; $('in2_tEnd').value = '195';
+        } else if (name === 'sync_conf') {
+          topology = 'confluence';
+          $('inputTotalTime').value = '240'; $('inputDt').value = '5'; $('inputQPoint').value = '5';
+          $('r1_L').value = '4000'; $('r1_J').value = '10'; $('r1_B').value = '30'; $('r1_S0').value = '0.002'; $('r1_n').value = '0.035'; $('r1_qL').value = '0';
+          $('r2_L').value = '4000'; $('r2_J').value = '10'; $('r2_B').value = '28'; $('r2_S0').value = '0.002'; $('r2_n').value = '0.035'; $('r2_qL').value = '0';
+          $('r3_L').value = '5000'; $('r3_J').value = '10'; $('r3_B').value = '55'; $('r3_S0').value = '0.0015'; $('r3_n').value = '0.030'; $('r3_qL').value = '0';
+          $('in1_Qbase').value = '12'; $('in1_Qpeak').value = '95'; $('in1_tStart').value = '20'; $('in1_tPeak').value = '65'; $('in1_tEnd').value = '150';
+          $('in2_Qbase').value = '10'; $('in2_Qpeak').value = '80'; $('in2_tStart').value = '20'; $('in2_tPeak').value = '65'; $('in2_tEnd').value = '150';
+        } else if (name === 'steep_mild') {
+          topology = 'confluence';
+          $('inputTotalTime').value = '240'; $('inputDt').value = '5'; $('inputQPoint').value = '0';
+          $('r1_L').value = '3000'; $('r1_J').value = '10'; $('r1_B').value = '18'; $('r1_S0').value = '0.006'; $('r1_n').value = '0.030'; $('r1_qL').value = '0';
+          $('r2_L').value = '4000'; $('r2_J').value = '10'; $('r2_B').value = '30'; $('r2_S0').value = '0.001'; $('r2_n').value = '0.038'; $('r2_qL').value = '0';
+          $('r3_L').value = '6000'; $('r3_J').value = '12'; $('r3_B').value = '55'; $('r3_S0').value = '0.0008'; $('r3_n').value = '0.035'; $('r3_qL').value = '0';
+          $('in1_Qbase').value = '8'; $('in1_Qpeak').value = '75'; $('in1_tStart').value = '15'; $('in1_tPeak').value = '50'; $('in1_tEnd').value = '120';
+          $('in2_Qbase').value = '14'; $('in2_Qpeak').value = '60'; $('in2_tStart').value = '25'; $('in2_tPeak').value = '80'; $('in2_tEnd').value = '180';
+        } else if (name === 'split_60_40') {
+          topology = 'bifurcation';
+          $('splitModeSelect').value = 'constant';
+          $('inputPhiSlider').value = '0.60'; $('inputPhiNum').value = '0.60';
+          $('inputTotalTime').value = '240'; $('inputDt').value = '5';
+          $('r1_L').value = '4000'; $('r1_J').value = '10'; $('r1_B').value = '50'; $('r1_S0').value = '0.0015'; $('r1_n').value = '0.032'; $('r1_qL').value = '0';
+          $('r2_L').value = '4500'; $('r2_J').value = '10'; $('r2_B').value = '32'; $('r2_S0').value = '0.0016'; $('r2_n').value = '0.034'; $('r2_qL').value = '0';
+          $('r3_L').value = '4000'; $('r3_J').value = '10'; $('r3_B').value = '22'; $('r3_S0').value = '0.0014'; $('r3_n').value = '0.036'; $('r3_qL').value = '0';
+          $('in1_Qbase').value = '20'; $('in1_Qpeak').value = '140'; $('in1_tStart').value = '15'; $('in1_tPeak').value = '65'; $('in1_tEnd').value = '175';
+        } else if (name === 'conveyance_bif') {
+          topology = 'bifurcation';
+          $('splitModeSelect').value = 'conveyance';
+          $('inputTotalTime').value = '240'; $('inputDt').value = '5';
+          $('r1_L').value = '3500'; $('r1_J').value = '10'; $('r1_B').value = '55'; $('r1_S0').value = '0.0014'; $('r1_n').value = '0.032'; $('r1_qL').value = '0';
+          $('r2_L').value = '5000'; $('r2_J').value = '10'; $('r2_B').value = '38'; $('r2_S0').value = '0.0018'; $('r2_n').value = '0.030'; $('r2_qL').value = '0';
+          $('r3_L').value = '4500'; $('r3_J').value = '10'; $('r3_B').value = '20'; $('r3_S0').value = '0.0012'; $('r3_n').value = '0.040'; $('r3_qL').value = '0';
+          $('in1_Qbase').value = '22'; $('in1_Qpeak').value = '155'; $('in1_tStart').value = '15'; $('in1_tPeak').value = '70'; $('in1_tEnd').value = '185';
+        }
+        inMode[1] = 'param'; inMode[2] = 'param';
+        setInflowModeUI(1); setInflowModeUI(2);
+        updateTopologyUI();
+        runSimulation();
+      }
+
+      function setInflowModeUI(idx) {
+        const isParam = inMode[idx] === 'param';
+        $('btnIn' + idx + 'Param').className = isParam ? 'px-2.5 py-0.5 rounded-md bg-white text-slate-900 shadow-xs' : 'px-2.5 py-0.5 rounded-md text-slate-600';
+        $('btnIn' + idx + 'Table').className = !isParam ? 'px-2.5 py-0.5 rounded-md bg-white text-slate-900 shadow-xs' : 'px-2.5 py-0.5 rounded-md text-slate-600';
+        $('in' + idx + 'ParamWrap').classList.toggle('hidden', !isParam);
+        $('in' + idx + 'TableWrap').classList.toggle('hidden', isParam);
+      }
+
+      // Wire Topology & Presets
+      $('btnTopoConfluence').addEventListener('click', function () { topology = 'confluence'; updateTopologyUI(); runSimulation(); });
+      $('btnTopoBifurcation').addEventListener('click', function () { topology = 'bifurcation'; updateTopologyUI(); runSimulation(); });
+      document.querySelectorAll('.preset-btn').forEach(function (b) {
+        b.addEventListener('click', function () { applyPreset(b.getAttribute('data-preset')); });
+      });
+
+      // Wire Global & Reach Inputs
+      $('btnRunSim').addEventListener('click', runSimulation);
+      ['schemeSelect', 'inputTotalTime', 'inputDt', 'inputZbOut', 'inputQPoint', 'splitModeSelect'].forEach(function (id) {
+        $(id).addEventListener('change', function () { updateFormulaStrip(); runSimulation(); });
+      });
+      $('inputPhiSlider').addEventListener('input', function () {
+        $('inputPhiNum').value = $('inputPhiSlider').value;
+        runSimulation();
+      });
+      $('inputPhiNum').addEventListener('change', function () {
+        $('inputPhiSlider').value = $('inputPhiNum').value;
+        runSimulation();
+      });
+      document.querySelectorAll('.reach-inp, .inflow-inp').forEach(function (inp) {
+        inp.addEventListener('change', runSimulation);
+      });
+
+      // Inflow Mode Toggles
+      [1, 2].forEach(function (idx) {
+        $('btnIn' + idx + 'Param').addEventListener('click', function () { inMode[idx] = 'param'; setInflowModeUI(idx); runSimulation(); });
+        $('btnIn' + idx + 'Table').addEventListener('click', function () { inMode[idx] = 'table'; setInflowModeUI(idx); runSimulation(); });
+        $('btnAddIn' + idx + 'Row').addEventListener('click', function () { addInflowRow(idx, 200, 10); });
+      });
+
+      // Playback Controls
+      $('btnPlayPause').addEventListener('click', function () { isPlaying = !isPlaying; $('btnPlayPause').textContent = isPlaying ? 'Pause' : 'Play'; });
+      $('btnResetAnim').addEventListener('click', function () { renderFrame(0); });
+      $('btnStepBack').addEventListener('click', function () { isPlaying = false; $('btnPlayPause').textContent = 'Play'; renderFrame(currentFrame - 1); });
+      $('btnStepFwd').addEventListener('click', function () { isPlaying = false; $('btnPlayPause').textContent = 'Play'; renderFrame(currentFrame + 1); });
+      $('timeScrubber').addEventListener('input', function () { isPlaying = false; $('btnPlayPause').textContent = 'Play'; renderFrame(parseInt($('timeScrubber').value, 10) || 0); });
+      $('speedSelect').addEventListener('change', function () { animSpeed = parseFloat($('speedSelect').value) || 1.0; });
+
+      // Network Hover & PNG
+      $('networkCanvas').addEventListener('mousemove', function (e) {
+        if (!sol) return;
+        const rect = $('networkCanvas').getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        let hit = null, bd = 16 * 16;
+        netHitTargets.forEach(function (t) {
+          const d = (mx - t.x) * (mx - t.x) + (my - t.y) * (my - t.y);
+          if (d < bd) { bd = d; hit = t; }
+        });
+        netHoverNode = hit;
+        if (!hit) { $('networkTooltip').classList.add('hidden'); return; }
+        const r = sol.reaches[hit.k];
+        $('networkTooltip').innerHTML =
+          '<div class="font-bold text-sky-300 border-b border-slate-700 pb-1 mb-1">Reach ' + r.id + ' (' + r.meta.role + ') &bull; j=' + hit.j + '</div>' +
+          '<div>x = ' + r.x[hit.j].toFixed(0) + ' m &bull; t = ' + sol.timesMin[currentFrame].toFixed(1) + ' min</div>' +
+          '<div>Q = <strong>' + r.Q[currentFrame][hit.j].toFixed(2) + '</strong> m³/s &bull; h = <strong>' + r.h[currentFrame][hit.j].toFixed(3) + '</strong> m</div>' +
+          '<div>z = ' + r.z[currentFrame][hit.j].toFixed(2) + ' m &bull; V = ' + r.V[currentFrame][hit.j].toFixed(2) + ' m/s &bull; c = ' + r.c[currentFrame][hit.j].toFixed(2) + '</div>';
+        $('networkTooltip').style.left = Math.min(rect.width - 225, Math.max(8, mx + 12)) + 'px';
+        $('networkTooltip').style.top = Math.max(8, my - 12) + 'px';
+        $('networkTooltip').classList.remove('hidden');
+      });
+      $('networkCanvas').addEventListener('mouseleave', function () { netHoverNode = null; $('networkTooltip').classList.add('hidden'); });
+      $('btnDownloadNetworkPng').addEventListener('click', function () {
+        $('networkCanvas').toBlob(function (b) { if (b) triggerDownload(b, 'network_map_' + sol.topology + '.png'); }, 'image/png');
+      });
+
+      // Hydrograph Controls & Hover/Click
+      $('hydroVarSelect').addEventListener('change', function () { hydroVar = $('hydroVarSelect').value; drawHydrographOnCanvas($('hydroCanvas'), { isInteractive: true }); });
+      $('btnHydroKey').addEventListener('click', function () { initHydroSeries(true); drawHydrographOnCanvas($('hydroCanvas'), { isInteractive: true }); });
+      $('btnHydroAll').addEventListener('click', function () {
+        visibleHydroKeys = new Set(getHydroSeriesList().map(function (s) { return s.key; }));
+        initHydroSeries(false); drawHydrographOnCanvas($('hydroCanvas'), { isInteractive: true });
+      });
+      $('hydroCanvas').addEventListener('mousemove', function (e) {
+        if (!sol) return;
+        const rect = $('hydroCanvas').getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        if (mx < hydroPlotRect.padL || mx > hydroPlotRect.padL + hydroPlotRect.w) { hydroHover = null; $('hydroTooltip').classList.add('hidden'); drawHydrographOnCanvas($('hydroCanvas'), { isInteractive: true }); return; }
+        const nIdx = Math.max(0, Math.min(sol.N, Math.round(((mx - hydroPlotRect.padL) / hydroPlotRect.w) * sol.N)));
+        hydroHover = { nIdx: nIdx };
+        drawHydrographOnCanvas($('hydroCanvas'), { isInteractive: true });
+        let html = '<div class="font-bold text-sky-300 border-b border-slate-700 pb-1 mb-1">t = ' + sol.timesMin[nIdx].toFixed(1) + ' min (n=' + nIdx + ')</div>';
+        getHydroSeriesList().filter(function (s) { return visibleHydroKeys.has(s.key); }).forEach(function (s) {
+          const r = sol.reaches[s.k];
+          html += '<div class="flex justify-between gap-3"><span style="color:' + s.color + '">' + s.label + '</span><span>' + r[hydroVar][nIdx][s.j].toFixed(hydroVar === 'Q' ? 2 : 3) + '</span></div>';
+        });
+        $('hydroTooltip').innerHTML = html;
+        $('hydroTooltip').style.left = Math.min(rect.width - 235, Math.max(8, mx + 12)) + 'px';
+        $('hydroTooltip').style.top = '12px';
+        $('hydroTooltip').classList.remove('hidden');
+      });
+      $('hydroCanvas').addEventListener('mouseleave', function () { hydroHover = null; $('hydroTooltip').classList.add('hidden'); drawHydrographOnCanvas($('hydroCanvas'), { isInteractive: true }); });
+      $('hydroCanvas').addEventListener('click', function () {
+        if (hydroHover) { isPlaying = false; $('btnPlayPause').textContent = 'Play'; renderFrame(hydroHover.nIdx); }
+      });
+      $('btnDownloadHydroPng').addEventListener('click', function () {
+        $('hydroCanvas').toBlob(function (b) { if (b) triggerDownload(b, 'hydrograph_' + hydroVar + '.png'); }, 'image/png');
+      });
+
+      // Longitudinal & Cross-Section Controls
+      $('longPathSelect').addEventListener('change', function () { if (sol) drawLongitudinalProfile($('longitudinalCanvas'), currentFrame, {}); });
+      $('exagSlider').addEventListener('input', function () {
+        $('exagReadout').textContent = $('exagSlider').value + 'x';
+        if (sol) drawLongitudinalProfile($('longitudinalCanvas'), currentFrame, {});
+      });
+      document.querySelectorAll('.cs-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          csFilter = btn.getAttribute('data-cs');
+          document.querySelectorAll('.cs-tab').forEach(function (b) {
+            b.className = b === btn ? 'cs-tab px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-xs' : 'cs-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+          });
+          buildCrossSectionGrid();
+          renderCrossSections(currentFrame);
+        });
+      });
+
+      // Discretization Diagram Controls & Pointer Events
+      document.querySelectorAll('.grid-r-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          gridReachId = parseInt(btn.getAttribute('data-grid-r'), 10);
+          document.querySelectorAll('.grid-r-tab').forEach(function (b) {
+            b.className = b === btn ? 'grid-r-tab px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-xs' : 'grid-r-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+          });
+          renderDiscretizationDiagram();
+        });
+      });
+      ['gridValSelect', 'chkGridValues', 'chkGridStencil'].forEach(function (id) { $(id).addEventListener('change', renderDiscretizationDiagram); });
+      $('discretizationCanvas').addEventListener('mousemove', function (e) {
+        if (!sol) return;
+        const rect = $('discretizationCanvas').getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        let hit = null, bd = 18 * 18;
+        gridHitTargets.forEach(function (t) { const d = (mx - t.x) * (mx - t.x) + (my - t.y) * (my - t.y); if (d < bd) { bd = d; hit = t; } });
+        gridHoverNode = hit;
+        renderDiscretizationDiagram();
+        if (!hit) { $('gridTooltip').classList.add('hidden'); return; }
+        const r = sol.reaches[gridReachId];
+        $('gridTooltip').innerHTML =
+          '<div class="font-bold text-amber-300 border-b border-slate-700 pb-1 mb-1">Reach ' + r.id + ' (j=' + hit.j + ', n=' + hit.n + ')</div>' +
+          '<div>x=' + r.x[hit.j].toFixed(0) + 'm &bull; t=' + sol.timesMin[hit.n].toFixed(1) + 'm</div>' +
+          '<div>Q=<strong>' + r.Q[hit.n][hit.j].toFixed(2) + '</strong> &bull; h=<strong>' + r.h[hit.n][hit.j].toFixed(3) + '</strong>m &bull; z=' + r.z[hit.n][hit.j].toFixed(2) + 'm</div>';
+        const wrap = $('gridScrollWrap').getBoundingClientRect();
+        $('gridTooltip').style.left = Math.max(8, e.clientX - wrap.left + $('gridScrollWrap').scrollLeft + 14) + 'px';
+        $('gridTooltip').style.top = Math.max(8, e.clientY - wrap.top + $('gridScrollWrap').scrollTop - 10) + 'px';
+        $('gridTooltip').classList.remove('hidden');
+      });
+      $('discretizationCanvas').addEventListener('mouseleave', function () { gridHoverNode = null; $('gridTooltip').classList.add('hidden'); renderDiscretizationDiagram(); });
+      $('discretizationCanvas').addEventListener('click', function () {
+        if (gridHoverNode && gridHoverNode.j > 0 && gridHoverNode.n > 0) {
+          gridSelectedNode = { j: gridHoverNode.j, n: gridHoverNode.n };
+          renderDiscretizationDiagram();
+        }
+      });
+      $('btnDownloadGridPng').addEventListener('click', function () {
+        $('discretizationCanvas').toBlob(function (b) { if (b) triggerDownload(b, 'discretization_reach' + gridReachId + '.png'); }, 'image/png');
+      });
+
+      // Table Tabs & CSV Exports
+      document.querySelectorAll('.tbl-r-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          tblReachId = parseInt(btn.getAttribute('data-tbl-r'), 10);
+          document.querySelectorAll('.tbl-r-tab').forEach(function (b) {
+            b.className = b === btn ? 'tbl-r-tab px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-xs' : 'tbl-r-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+          });
+          renderResultsTable();
+        });
+      });
+      document.querySelectorAll('.tbl-v-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          tblVar = btn.getAttribute('data-tbl-v');
+          document.querySelectorAll('.tbl-v-tab').forEach(function (b) {
+            b.className = b === btn ? 'tbl-v-tab px-2.5 py-1 rounded-md bg-white text-sky-800 shadow-xs' : 'tbl-v-tab px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+          });
+          renderResultsTable();
+        });
+      });
+      $('btnExportReachCsv').addEventListener('click', function () {
+        if (!sol) return;
+        const r = sol.reaches[tblReachId], mat = r[tblVar];
+        const lines = [['Time (min)'].concat(r.x.map(function (xv, j) { return tblVar + '_R' + r.id + '_x' + j + ' (' + xv.toFixed(0) + 'm)'; })).join(',')];
+        for (let n = 0; n <= sol.N; n++) lines.push([sol.timesMin[n].toFixed(2)].concat(mat[n].map(function (v) { return v.toFixed(5); })).join(','));
+        triggerDownload(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), 'kinematic_reach' + r.id + '_' + tblVar + '.csv');
+      });
+      $('btnExportAllCsv').addEventListener('click', function () {
+        if (!sol) return;
+        const lines = ['Time (min),R1_In_Q,R1_Out_Q,R2_In_Q,R2_Out_Q,Q_Junc,R3_In_Q,R3_Out_Q,R1_Out_h,R2_Out_h,R3_Out_h'];
+        for (let n = 0; n <= sol.N; n++) {
+          const r1 = sol.reaches[1], r2 = sol.reaches[2], r3 = sol.reaches[3];
+          lines.push([
+            sol.timesMin[n].toFixed(2),
+            r1.Q[n][0].toFixed(4), r1.Q[n][r1.J].toFixed(4),
+            r2.Q[n][0].toFixed(4), r2.Q[n][r2.J].toFixed(4),
+            sol.qJuncArr[n].toFixed(4),
+            r3.Q[n][0].toFixed(4), r3.Q[n][r3.J].toFixed(4),
+            r1.h[n][r1.J].toFixed(4), r2.h[n][r2.J].toFixed(4), r3.h[n][r3.J].toFixed(4)
+          ].join(','));
+        }
+        triggerDownload(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), 'kinematic_all_reaches_' + sol.topology + '.csv');
+      });
+
+      $('btnExportPdf').addEventListener('click', exportTextbookPdf);
+      window.addEventListener('resize', function () { if (sol) renderFrame(currentFrame); });
+
+      // Initialize Default Custom Tables & Start Simulation
+      window.onload = function () {
+        populateInflowTable(1, [{ t: 0, q: 10 }, { t: 20, q: 10 }, { t: 60, q: 85 }, { t: 120, q: 25 }, { t: 240, q: 10 }]);
+        populateInflowTable(2, [{ t: 0, q: 8 }, { t: 40, q: 8 }, { t: 100, q: 65 }, { t: 170, q: 18 }, { t: 240, q: 8 }]);
+        applyPreset('lagged_conf');
+      };
+    })();
+  </script>
+</body>
+</html>
