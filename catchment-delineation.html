@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Watershed Delineator v1.0</title>
+
+  <!-- Bootstrap 5.3 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <!-- Leaflet 1.9.4 CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    /* Full-viewport flex layout */
+    .app-container {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* Left scrollable sidebar */
+    .sidebar {
+      width: 370px;
+      min-width: 370px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: #f8f9fa;
+      border-right: 1px solid #dee2e6;
+      z-index: 1050;
+      transition: margin-left 0.25s ease;
+    }
+
+    .sidebar.collapsed {
+      margin-left: -370px;
+    }
+
+    .sidebar-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+    }
+
+    /* Map container */
+    .map-wrapper {
+      flex: 1;
+      position: relative;
+      height: 100vh;
+      min-width: 0;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Drag-and-drop zone */
+    .drop-zone {
+      border: 2px dashed #adb5bd;
+      border-radius: 0.5rem;
+      padding: 1rem;
+      text-align: center;
+      background-color: #ffffff;
+      cursor: pointer;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: #0d6efd;
+      background-color: #e7f1ff;
+    }
+
+    /* Custom Pour Point Marker (Black X) */
+    .pour-input-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 900;
+      color: #000000;
+      text-shadow: 0 0 3px #ffffff, 0 0 5px #ffffff;
+      line-height: 1;
+    }
+
+    /* Floating map controls */
+    .map-legend {
+      background: rgba(255, 255, 255, 0.94);
+      padding: 0.6rem 0.75rem;
+      border-radius: 0.5rem;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      font-size: 0.78rem;
+      min-width: 155px;
+      border: 1px solid #dee2e6;
+    }
+
+    .legend-gradient {
+      height: 12px;
+      width: 100%;
+      border-radius: 3px;
+      border: 1px solid #ced4da;
+      background: linear-gradient(
+        to right,
+        rgb(51, 51, 153) 0%,
+        rgb(0, 152, 254) 15%,
+        rgb(0, 202, 105) 30%,
+        rgb(255, 255, 153) 50%,
+        rgb(128, 93, 84) 75%,
+        rgb(255, 255, 255) 100%
+      );
+    }
+
+    .map-info-box {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 0.65rem 0.85rem;
+      border-radius: 0.5rem;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      font-size: 0.8rem;
+      border: 1px solid #dee2e6;
+      max-width: 280px;
+    }
+
+    /* Mobile sidebar toggle button */
+    .sidebar-toggle-btn {
+      position: absolute;
+      top: 12px;
+      left: 52px;
+      z-index: 1000;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 320px;
+        min-width: 320px;
+        box-shadow: 2px 0 12px rgba(0, 0, 0, 0.3);
+      }
+      .sidebar.collapsed {
+        margin-left: -320px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <!-- Sidebar Header -->
+      <div class="bg-dark text-white px-3 py-3 d-flex align-items-center justify-content-between">
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-water text-info fs-5"></i>
+            <h1 class="h6 mb-0 fw-bold">Watershed Delineator</h1>
+            <span class="badge bg-primary">v1.0</span>
+          </div>
+          <small class="text-secondary">Browser Hydrological Tool (D8 / Priority-Flood)</small>
+        </div>
+        <button id="btn-close-sidebar" class="btn btn-sm btn-outline-light d-md-none" title="Close Sidebar">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <!-- Scrollable Sidebar Body -->
+      <div class="sidebar-body">
+        <!-- Global Alert Container -->
+        <div id="alert-container"></div>
+
+        <!-- Progress Indicator -->
+        <div id="progress-wrapper" class="card border-primary mb-3 d-none">
+          <div class="card-body py-2 px-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <small id="progress-text" class="fw-semibold text-primary">Processing...</small>
+              <small id="progress-pct" class="text-muted">0%</small>
+            </div>
+            <div class="progress" style="height: 8px;">
+              <div id="progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 1: DEM Input -->
+        <div class="card shadow-sm mb-3">
+          <div class="card-header bg-white fw-semibold py-2 d-flex align-items-center gap-2">
+            <i class="bi bi-layers text-primary"></i>
+            <span>1. DEM Input</span>
+          </div>
+          <div class="card-body">
+            <!-- Drag & Drop Zone -->
+            <div id="drop-zone" class="drop-zone mb-2">
+              <i class="bi bi-cloud-arrow-up fs-3 text-primary d-block mb-1"></i>
+              <div class="small fw-semibold">Drop GeoTIFF (.tif / .tiff) here</div>
+              <div class="text-muted" style="font-size: 0.75rem;">or click to browse local file</div>
+              <input id="dem-file-input" type="file" accept=".tif,.tiff" class="d-none" />
+            </div>
+
+            <!-- Load Sample DEM Button -->
+            <div class="d-grid mb-3">
+              <button id="btn-sample-dem" type="button" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-mountains me-1"></i> Load Sample DEM
+              </button>
+            </div>
+
+            <!-- Max Grid Size Select -->
+            <div class="mb-2">
+              <label for="max-grid-size" class="form-label small fw-semibold mb-1">Max Grid Size</label>
+              <select id="max-grid-size" class="form-select form-select-sm">
+                <option value="0" selected>Original (Full Resolution)</option>
+                <option value="1200">1200 px</option>
+                <option value="800">800 px</option>
+                <option value="500">500 px</option>
+              </select>
+            </div>
+
+            <!-- DEM Status Alert -->
+            <div id="dem-status" class="alert alert-info py-2 px-2 mb-0 small d-none" role="alert"></div>
+          </div>
+        </div>
+
+        <!-- Section 2: Pour Point & Parameters -->
+        <div class="card shadow-sm mb-3">
+          <div class="card-header bg-white fw-semibold py-2 d-flex align-items-center gap-2">
+            <i class="bi bi-geo-alt text-danger"></i>
+            <span>2. Pour Point &amp; Parameters</span>
+          </div>
+          <div class="card-body">
+            <p class="text-muted small mb-2">
+              <i class="bi bi-info-circle me-1"></i>Click anywhere on the map or enter coordinates manually.
+            </p>
+
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label for="input-lat" class="form-label small fw-semibold mb-1">Latitude</label>
+                <input id="input-lat" type="number" step="0.00001" value="25.04447" class="form-control form-control-sm" />
+              </div>
+              <div class="col-6">
+                <label for="input-lon" class="form-label small fw-semibold mb-1">Longitude</label>
+                <input id="input-lon" type="number" step="0.00001" value="91.15656" class="form-control form-control-sm" />
+              </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label for="stream-threshold" class="form-label small fw-semibold mb-1">Stream Threshold</label>
+                <input id="stream-threshold" type="number" min="10" max="50000" step="10" value="500" class="form-control form-control-sm" />
+                <div class="form-text" style="font-size: 0.7rem;">Upstream cells</div>
+              </div>
+              <div class="col-6">
+                <label for="snap-radius" class="form-label small fw-semibold mb-1">Snap Radius (px)</label>
+                <input id="snap-radius" type="number" min="1" max="100" step="1" value="15" class="form-control form-control-sm" />
+                <div class="form-text" style="font-size: 0.7rem;">1 – 100 pixels</div>
+              </div>
+            </div>
+
+            <div class="d-grid">
+              <button id="btn-delineate" type="button" class="btn btn-primary btn-sm fw-semibold" disabled>
+                <i class="bi bi-diagram-3 me-1"></i> Delineate Watershed
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Map Layers & Opacity -->
+        <div class="card shadow-sm mb-3">
+          <div class="card-header bg-white fw-semibold py-2 d-flex align-items-center gap-2">
+            <i class="bi bi-sliders text-success"></i>
+            <span>3. Map Layers &amp; Opacity</span>
+          </div>
+          <div class="card-body">
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="dem-opacity" class="form-label small fw-semibold mb-0">DEM Opacity</label>
+                <span id="dem-opacity-label" class="badge bg-secondary">65%</span>
+              </div>
+              <input id="dem-opacity" type="range" class="form-range" min="0" max="100" step="5" value="65" />
+            </div>
+
+            <div class="form-check form-switch mb-1">
+              <input class="form-check-input" type="checkbox" id="toggle-dem" checked />
+              <label class="form-check-label small" for="toggle-dem">DEM Hillshade</label>
+            </div>
+            <div class="form-check form-switch mb-1">
+              <input class="form-check-input" type="checkbox" id="toggle-streams" checked />
+              <label class="form-check-label small" for="toggle-streams">Stream Network (Navy)</label>
+            </div>
+            <div class="form-check form-switch mb-1">
+              <input class="form-check-input" type="checkbox" id="toggle-catchment" checked />
+              <label class="form-check-label small" for="toggle-catchment">Catchment Boundary (Red)</label>
+            </div>
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="toggle-pourpoints" checked />
+              <label class="form-check-label small" for="toggle-pourpoints">Pour Points</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Results & Export -->
+        <div id="results-section" class="card shadow-sm mb-3 border-success d-none">
+          <div class="card-header bg-success text-white fw-semibold py-2 d-flex align-items-center gap-2">
+            <i class="bi bi-check-circle"></i>
+            <span>4. Results &amp; Export</span>
+          </div>
+          <div class="card-body">
+            <ul class="list-group list-group-flush small mb-3">
+              <li class="list-group-item px-0 py-1 d-flex justify-content-between">
+                <span class="text-muted">Catchment Area:</span>
+                <strong id="res-area">--</strong>
+              </li>
+              <li class="list-group-item px-0 py-1 d-flex justify-content-between">
+                <span class="text-muted">Upstream Cells:</span>
+                <strong id="res-cells">--</strong>
+              </li>
+              <li class="list-group-item px-0 py-1 d-flex justify-content-between">
+                <span class="text-muted">Input Pour Point:</span>
+                <strong id="res-input-pt">--</strong>
+              </li>
+              <li class="list-group-item px-0 py-1 d-flex justify-content-between">
+                <span class="text-muted">Snapped Pour Point:</span>
+                <strong id="res-snap-pt">--</strong>
+              </li>
+            </ul>
+
+            <div class="d-grid gap-2">
+              <button id="btn-download-catchment" type="button" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-download me-1"></i> Download Catchment GeoJSON
+              </button>
+              <button id="btn-download-streams" type="button" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-download me-1"></i> Download Streams GeoJSON
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Map Area -->
+    <main class="map-wrapper">
+      <button id="btn-toggle-sidebar" class="btn btn-light btn-sm sidebar-toggle-btn border" title="Toggle Sidebar">
+        <i class="bi bi-layout-sidebar-inset"></i>
+      </button>
+      <div id="map"></div>
+    </main>
+  </div>
+
+  <!-- Bootstrap 5.3 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Leaflet 1.9.4 JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- GeoTIFF.js 2.1.3 -->
+  <script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+  <!-- proj4.js 2.11.0 -->
+  <script src="https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /***********************************************************************
+       * 1. APPLICATION STATE
+       ***********************************************************************/
+      const state = {
+        width: 0,
+        height: 0,
+        dem: null,          // Float32Array (raw elevation, NaN for NoData)
+        filled: null,       // Float32Array (sink-filled elevation)
+        fdir: null,         // Uint8Array (0..7 D8 direction, 255 = outlet/NoData)
+        acc: null,          // Int32Array (flow accumulation in cells)
+        minElev: 0,
+        maxElev: 0,
+        crsCode: 'EPSG:4326',
+        projDef: null,      // proj4 string if projected, null if EPSG:4326
+        // Geo-transform in DEM CRS:
+        // x(col) = originX + col * pixelW
+        // y(row) = originY - row * pixelH
+        originX: 0,
+        originY: 0,
+        pixelW: 0,
+        pixelH: 0,
+        wgs84Bounds: null,  // [[south, west], [north, east]]
+        // Leaflet layers
+        demOverlay: null,
+        streamsLayer: null,
+        catchmentLayer: null,
+        pourPointsGroup: null,
+        // Exportable GeoJSON
+        catchmentGeoJSON: null,
+        streamsGeoJSON: null
+      };
+
+      // D8 neighbor offsets: E, SE, S, SW, W, NW, N, NE
+      const DR = [0, 1, 1, 1, 0, -1, -1, -1];
+      const DC = [1, 1, 0, -1, -1, -1, 0, 1];
+      const DIST = [1, Math.SQRT2, 1, Math.SQRT2, 1, Math.SQRT2, 1, Math.SQRT2];
+
+      /***********************************************************************
+       * 2. LEAFLET MAP & BASEMAPS
+       ***********************************************************************/
+      const map = L.map('map', {
+        center: [25.04447, 91.15656],
+        zoom: 11,
+        zoomControl: true
+      });
+
+      // Google Basemaps ONLY
+      const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        attribution: '&copy; Google Satellite Hybrid'
+      });
+      const googleSatellite = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        attribution: '&copy; Google Satellite'
+      });
+      const googleMaps = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        attribution: '&copy; Google Maps'
+      });
+
+      googleHybrid.addTo(map);
+      L.control.layers(
+        {
+          'Google Satellite Hybrid': googleHybrid,
+          'Google Satellite': googleSatellite,
+          'Google Maps': googleMaps
+        },
+        null,
+        { position: 'topright' }
+      ).addTo(map);
+
+      state.pourPointsGroup = L.layerGroup().addTo(map);
+
+      // Floating Elevation Legend (bottom-right)
+      const legendControl = L.control({ position: 'bottomright' });
+      legendControl.onAdd = function () {
+        const div = L.DomUtil.create('div', 'map-legend d-none');
+        div.id = 'map-legend';
+        div.innerHTML = `
+          <div class="fw-semibold mb-1">Elevation (m)</div>
+          <div class="legend-gradient mb-1"></div>
+          <div class="d-flex justify-content-between text-muted" style="font-size:0.72rem;">
+            <span id="legend-min">0 m</span>
+            <span id="legend-max">1000 m</span>
+          </div>
+        `;
+        return div;
+      };
+      legendControl.addTo(map);
+
+      // Floating Map Info Box (bottom-left)
+      const infoControl = L.control({ position: 'bottomleft' });
+      infoControl.onAdd = function () {
+        const div = L.DomUtil.create('div', 'map-info-box d-none');
+        div.id = 'map-info-box';
+        div.innerHTML = `
+          <div class="fw-bold text-dark mb-1"><i class="bi bi-water text-primary me-1"></i>Watershed Summary</div>
+          <div><span class="text-muted">Catchment Area:</span> <strong id="map-info-area">--</strong></div>
+          <div><span class="text-muted">Input Pour Pt:</span> <span id="map-info-in">--</span></div>
+          <div><span class="text-muted">Snapped Pour Pt:</span> <span id="map-info-snap">--</span></div>
+        `;
+        return div;
+      };
+      infoControl.addTo(map);
+
+      /***********************************************************************
+       * 3. UI HELPERS
+       ***********************************************************************/
+      const elAlertContainer = document.getElementById('alert-container');
+      const elProgressWrap = document.getElementById('progress-wrapper');
+      const elProgressText = document.getElementById('progress-text');
+      const elProgressPct = document.getElementById('progress-pct');
+      const elProgressBar = document.getElementById('progress-bar');
+      const elDemStatus = document.getElementById('dem-status');
+      const elBtnDelineate = document.getElementById('btn-delineate');
+      const elResultsSection = document.getElementById('results-section');
+
+      function showAlert(message, type = 'danger') {
+        elAlertContainer.innerHTML = `
+          <div class="alert alert-${type} alert-dismissible fade show py-2 px-3 small" role="alert">
+            ${message}
+            <button type="button" class="btn-close btn-sm py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        `;
+      }
+
+      function clearAlert() {
+        elAlertContainer.innerHTML = '';
+      }
+
+      function setProgress(pct, text) {
+        elProgressWrap.classList.remove('d-none');
+        elProgressText.textContent = text;
+        elProgressPct.textContent = `${Math.round(pct)}%`;
+        elProgressBar.style.width = `${Math.round(pct)}%`;
+      }
+
+      function hideProgress() {
+        elProgressWrap.classList.add('d-none');
+      }
+
+      // Yield to browser UI thread so progress bar renders smoothly
+      function nextFrame() {
+        return new Promise(resolve => setTimeout(resolve, 20));
+      }
+
+      /***********************************************************************
+       * 4. CRS & COORDINATE TRANSFORM HELPERS
+       ***********************************************************************/
+      function resolveProj4FromEpsg(epsgCode) {
+        if (!epsgCode || epsgCode === 4326) {
+          return { code: 'EPSG:4326', def: null };
+        }
+        if (epsgCode === 3857) {
+          return {
+            code: 'EPSG:3857',
+            def: '+proj=merc +a=6378137 +b=6378137 +lat_ts=0 +lon_0=0 +x_0=0 +y_0=0 +k=1 +units=m +nadgrids=@null +wktext +no_defs'
+          };
+        }
+        if (epsgCode >= 32601 && epsgCode <= 32660) {
+          const zone = epsgCode - 32600;
+          return {
+            code: `EPSG:${epsgCode}`,
+            def: `+proj=utm +zone=${zone} +datum=WGS84 +units=m +no_defs`
+          };
+        }
+        if (epsgCode >= 32701 && epsgCode <= 32760) {
+          const zone = epsgCode - 32700;
+          return {
+            code: `EPSG:${epsgCode}`,
+            def: `+proj=utm +zone=${zone} +south +datum=WGS84 +units=m +no_defs`
+          };
+        }
+        return { code: `EPSG:${epsgCode} (assumed WGS84)`, def: null };
+      }
+
+      function demToWgs84(x, y) {
+        if (!state.projDef) return [x, y]; // [lon, lat]
+        return proj4(state.projDef, 'EPSG:4326', [x, y]);
+      }
+
+      function wgs84ToDem(lon, lat) {
+        if (!state.projDef) return [lon, lat];
+        return proj4('EPSG:4326', state.projDef, [lon, lat]);
+      }
+
+      function cellCenterToDem(r, c) {
+        return [
+          state.originX + (c + 0.5) * state.pixelW,
+          state.originY - (r + 0.5) * state.pixelH
+        ];
+      }
+
+      function cellCenterToWgs84(r, c) {
+        const [x, y] = cellCenterToDem(r, c);
+        return demToWgs84(x, y); // [lon, lat]
+      }
+
+      function wgs84ToRowCol(lon, lat) {
+        const [x, y] = wgs84ToDem(lon, lat);
+        const c = Math.floor((x - state.originX) / state.pixelW);
+        const r = Math.floor((state.originY - y) / state.pixelH);
+        return [r, c];
+      }
+
+      function getPixelSizeMeters() {
+        if (state.projDef) {
+          return { dx: Math.abs(state.pixelW), dy: Math.abs(state.pixelH) };
+        }
+        // Geographic degrees -> meters using center latitude
+        const centerLat = state.originY - (state.height * state.pixelH) / 2;
+        const dy = Math.abs(state.pixelH) * 111320.0;
+        const dx = Math.abs(state.pixelW) * 111320.0 * Math.cos((centerLat * Math.PI) / 180);
+        return { dx, dy };
+      }
+
+      /***********************************************************************
+       * 5. BINARY MIN-HEAP FOR PRIORITY-FLOOD
+       ***********************************************************************/
+      class MinHeap {
+        constructor(capacity) {
+          this.idx = new Int32Array(capacity);
+          this.val = new Float32Array(capacity);
+          this.size = 0;
+        }
+        push(cellIdx, elev) {
+          let i = this.size++;
+          this.idx[i] = cellIdx;
+          this.val[i] = elev;
+          while (i > 0) {
+            const p = (i - 1) >> 1;
+            if (this.val[p] <= this.val[i]) break;
+            const ti = this.idx[p], tv = this.val[p];
+            this.idx[p] = this.idx[i]; this.val[p] = this.val[i];
+            this.idx[i] = ti; this.val[i] = tv;
+            i = p;
+          }
+        }
+        pop() {
+          const topIdx = this.idx[0];
+          const topVal = this.val[0];
+          const last = --this.size;
+          if (last > 0) {
+            this.idx[0] = this.idx[last];
+            this.val[0] = this.val[last];
+            let i = 0;
+            while (true) {
+              const l = (i << 1) + 1;
+              const r = l + 1;
+              let smallest = i;
+              if (l < last && this.val[l] < this.val[smallest]) smallest = l;
+              if (r < last && this.val[r] < this.val[smallest]) smallest = r;
+              if (smallest === i) break;
+              const ti = this.idx[i], tv = this.val[i];
+              this.idx[i] = this.idx[smallest]; this.val[i] = this.val[smallest];
+              this.idx[smallest] = ti; this.val[smallest] = tv;
+              i = smallest;
+            }
+          }
+          return [topIdx, topVal];
+        }
+      }
+
+      /***********************************************************************
+       * 6. TERRAIN COLORMAP & HILLSHADE RENDERING
+       ***********************************************************************/
+      // Classic matplotlib "terrain" colormap stops
+      const TERRAIN_STOPS = [
+        { t: 0.00, r: 51,  g: 51,  b: 153 },
+        { t: 0.15, r: 0,   g: 152, b: 254 },
+        { t: 0.30, r: 0,   g: 202, b: 105 },
+        { t: 0.50, r: 255, g: 255, b: 153 },
+        { t: 0.75, r: 128, g: 93,  b: 84  },
+        { t: 1.00, r: 255, g: 255, b: 255 }
+      ];
+
+      function sampleTerrainColor(t) {
+        const clamped = Math.max(0, Math.min(1, t));
+        for (let i = 0; i < TERRAIN_STOPS.length - 1; i++) {
+          const a = TERRAIN_STOPS[i];
+          const b = TERRAIN_STOPS[i + 1];
+          if (clamped >= a.t && clamped <= b.t) {
+            const f = (clamped - a.t) / (b.t - a.t);
+            return [
+              a.r + (b.r - a.r) * f,
+              a.g + (b.g - a.g) * f,
+              a.b + (b.b - a.b) * f
+            ];
+          }
+        }
+        return [255, 255, 255];
+      }
+
+      function renderDemOverlay() {
+        const W = state.width;
+        const H = state.height;
+        const dem = state.dem;
+        const range = Math.max(1e-6, state.maxElev - state.minElev);
+        const { dx, dy } = getPixelSizeMeters();
+        const cellSize = (dx + dy) * 0.5;
+
+        // Hillshade illumination vector (azimuth 315 deg, altitude 45 deg)
+        const zenithRad = (90 - 45) * (Math.PI / 180);
+        const azimuthRad = (360 - 315 + 90) * (Math.PI / 180);
+        const cosZ = Math.cos(zenithRad);
+        const sinZ = Math.sin(zenithRad);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+        const imgData = ctx.createImageData(W, H);
+        const data = imgData.data;
+
+        for (let r = 0; r < H; r++) {
+          const rUp = Math.max(0, r - 1);
+          const rDn = Math.min(H - 1, r + 1);
+          for (let c = 0; c < W; c++) {
+            const idx = r * W + c;
+            const z = dem[idx];
+            const p = idx * 4;
+
+            if (Number.isNaN(z)) {
+              data[p + 3] = 0;
+              continue;
+            }
+
+            const cLt = Math.max(0, c - 1);
+            const cRt = Math.min(W - 1, c + 1);
+
+            const zL = Number.isNaN(dem[r * W + cLt]) ? z : dem[r * W + cLt];
+            const zR = Number.isNaN(dem[r * W + cRt]) ? z : dem[r * W + cRt];
+            const zU = Number.isNaN(dem[rUp * W + c]) ? z : dem[rUp * W + c];
+            const zD = Number.isNaN(dem[rDn * W + c]) ? z : dem[rDn * W + c];
+
+            const dzdx = ((zR - zL) / (2 * cellSize)) * 2.0;
+            const dzdy = ((zD - zU) / (2 * cellSize)) * 2.0;
+
+            const slope = Math.atan(Math.hypot(dzdx, dzdy));
+            const aspect = Math.atan2(dzdy, -dzdx);
+
+            let hs = cosZ * Math.cos(slope) + sinZ * Math.sin(slope) * Math.cos(azimuthRad - aspect);
+            hs = Math.max(0.25, Math.min(1.15, hs * 0.9 + 0.18));
+
+            const t = (z - state.minElev) / range;
+            const [cr, cg, cb] = sampleTerrainColor(t);
+
+            data[p]     = Math.min(255, Math.round(cr * hs));
+            data[p + 1] = Math.min(255, Math.round(cg * hs));
+            data[p + 2] = Math.min(255, Math.round(cb * hs));
+            data[p + 3] = 255;
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+        const dataUrl = canvas.toDataURL('image/png');
+
+        if (state.demOverlay) {
+          map.removeLayer(state.demOverlay);
+        }
+
+        const opacity = parseInt(document.getElementById('dem-opacity').value, 10) / 100;
+        state.demOverlay = L.imageOverlay(dataUrl, state.wgs84Bounds, {
+          opacity: opacity,
+          interactive: false
+        });
+
+        if (document.getElementById('toggle-dem').checked) {
+          state.demOverlay.addTo(map);
+        }
+
+        // Update floating elevation legend
+        const legendEl = document.getElementById('map-legend');
+        if (legendEl) {
+          legendEl.classList.remove('d-none');
+          document.getElementById('legend-min').textContent = `${state.minElev.toFixed(1)} m`;
+          document.getElementById('legend-max').textContent = `${state.maxElev.toFixed(1)} m`;
+        }
+      }
+
+      /***********************************************************************
+       * 7. HYDROLOGICAL ENGINE (PRIORITY-FLOOD, D8, ACCUMULATION)
+       ***********************************************************************/
+      async function runHydroPreprocessing() {
+        const W = state.width;
+        const H = state.height;
+        const N = W * H;
+        const dem = state.dem;
+
+        // Step A: Priority-Flood Sink Filling
+        setProgress(25, 'Filling depressions (Priority-Flood)...');
+        await nextFrame();
+
+        const filled = new Float32Array(dem);
+        const visited = new Uint8Array(N);
+        const heap = new MinHeap(N);
+
+        for (let r = 0; r < H; r++) {
+          for (let c = 0; c < W; c++) {
+            const idx = r * W + c;
+            if (Number.isNaN(dem[idx])) {
+              visited[idx] = 1;
+              continue;
+            }
+            let isEdge = (r === 0 || r === H - 1 || c === 0 || c === W - 1);
+            if (!isEdge) {
+              for (let k = 0; k < 8; k++) {
+                if (Number.isNaN(dem[(r + DR[k]) * W + (c + DC[k])])) {
+                  isEdge = true;
+                  break;
+                }
+              }
+            }
+            if (isEdge) {
+              visited[idx] = 1;
+              heap.push(idx, dem[idx]);
+            }
+          }
+        }
+
+        const EPS = 1e-5;
+        while (heap.size > 0) {
+          const [currIdx, currElev] = heap.pop();
+          const r = (currIdx / W) | 0;
+          const c = currIdx - r * W;
+
+          for (let k = 0; k < 8; k++) {
+            const nr = r + DR[k];
+            const nc = c + DC[k];
+            if (nr < 0 || nr >= H || nc < 0 || nc >= W) continue;
+            const nIdx = nr * W + nc;
+            if (visited[nIdx]) continue;
+            visited[nIdx] = 1;
+
+            let nElev = dem[nIdx];
+            if (nElev <= currElev) {
+              nElev = currElev + EPS;
+              filled[nIdx] = nElev;
+            }
+            heap.push(nIdx, nElev);
+          }
+        }
+        state.filled = filled;
+
+        // Step B: D8 Flow Direction
+        setProgress(55, 'Computing D8 flow direction...');
+        await nextFrame();
+
+        const fdir = new Uint8Array(N);
+        fdir.fill(255);
+
+        for (let r = 0; r < H; r++) {
+          for (let c = 0; c < W; c++) {
+            const idx = r * W + c;
+            const z = filled[idx];
+            if (Number.isNaN(z)) continue;
+
+            let bestDir = 255;
+            let bestSlope = 0;
+
+            for (let k = 0; k < 8; k++) {
+              const nr = r + DR[k];
+              const nc = c + DC[k];
+              if (nr < 0 || nr >= H || nc < 0 || nc >= W) continue;
+              const nz = filled[nr * W + nc];
+              if (Number.isNaN(nz)) continue;
+              const slope = (z - nz) / DIST[k];
+              if (slope > bestSlope) {
+                bestSlope = slope;
+                bestDir = k;
+              }
+            }
+            fdir[idx] = bestDir;
+          }
+        }
+        state.fdir = fdir;
+
+        // Step C: O(N) Kahn's Topological Sort Flow Accumulation
+        setProgress(80, 'Computing flow accumulation...');
+        await nextFrame();
+
+        const indeg = new Uint8Array(N);
+        const acc = new Int32Array(N);
+
+        for (let r = 0; r < H; r++) {
+          for (let c = 0; c < W; c++) {
+            const idx = r * W + c;
+            if (Number.isNaN(filled[idx])) continue;
+            acc[idx] = 1;
+            const d = fdir[idx];
+            if (d !== 255) {
+              const nIdx = (r + DR[d]) * W + (c + DC[d]);
+              indeg[nIdx]++;
+            }
+          }
+        }
+
+        const queue = new Int32Array(N);
+        let head = 0, tail = 0;
+        for (let i = 0; i < N; i++) {
+          if (!Number.isNaN(filled[i]) && indeg[i] === 0) {
+            queue[tail++] = i;
+          }
+        }
+
+        while (head < tail) {
+          const curr = queue[head++];
+          const d = fdir[curr];
+          if (d !== 255) {
+            const r = (curr / W) | 0;
+            const c = curr - r * W;
+            const next = (r + DR[d]) * W + (c + DC[d]);
+            acc[next] += acc[curr];
+            if (--indeg[next] === 0) {
+              queue[tail++] = next;
+            }
+          }
+        }
+        state.acc = acc;
+
+        setProgress(100, 'DEM ready!');
+        await nextFrame();
+        hideProgress();
+      }
+
+      /***********************************************************************
+       * 8. STREAM NETWORK, POUR POINT SNAPPING, CATCHMENT & POLYGONIZATION
+       ***********************************************************************/
+      function extractStreamsGeoJSON(threshold) {
+        const W = state.width;
+        const H = state.height;
+        const acc = state.acc;
+        const fdir = state.fdir;
+        const features = [];
+
+        for (let r = 0; r < H; r++) {
+          for (let c = 0; c < W; c++) {
+            const idx = r * W + c;
+            if (acc[idx] < threshold) continue;
+            const d = fdir[idx];
+            if (d === 255) continue;
+            const nr = r + DR[d];
+            const nc = c + DC[d];
+            if (nr < 0 || nr >= H || nc < 0 || nc >= W) continue;
+
+            const p1 = cellCenterToWgs84(r, c);
+            const p2 = cellCenterToWgs84(nr, nc);
+            features.push({
+              type: 'Feature',
+              properties: { acc: acc[idx] },
+              geometry: {
+                type: 'LineString',
+                coordinates: [p1, p2]
+              }
+            });
+          }
+        }
+
+        return { type: 'FeatureCollection', features };
+      }
+
+      function polygonizeCatchmentMask(mask) {
+        const W = state.width;
+        const H = state.height;
+        const stride = W + 1;
+        // Map from start vertex key -> array of { x, y, used }
+        const edgeMap = new Map();
+
+        function addEdge(x1, y1, x2, y2) {
+          const key = y1 * stride + x1;
+          let list = edgeMap.get(key);
+          if (!list) {
+            list = [];
+            edgeMap.set(key, list);
+          }
+          list.push({ x: x2, y: y2, used: false });
+        }
+
+        // Collect directed boundary edges around mask === 1 cells
+        for (let r = 0; r < H; r++) {
+          for (let c = 0; c < W; c++) {
+            if (mask[r * W + c] !== 1) continue;
+            if (r === 0 || mask[(r - 1) * W + c] !== 1) addEdge(c, r, c + 1, r);             // Top
+            if (c === W - 1 || mask[r * W + (c + 1)] !== 1) addEdge(c + 1, r, c + 1, r + 1); // Right
+            if (r === H - 1 || mask[(r + 1) * W + c] !== 1) addEdge(c + 1, r + 1, c, r + 1); // Bottom
+            if (c === 0 || mask[r * W + (c - 1)] !== 1) addEdge(c, r + 1, c, r);             // Left
+          }
+        }
+
+        const rings = [];
+
+        for (const [startKey, list] of edgeMap.entries()) {
+          for (const firstEdge of list) {
+            if (firstEdge.used) continue;
+
+            const sy = Math.floor(startKey / stride);
+            const sx = startKey - sy * stride;
+            const ring = [[sx, sy]];
+
+            let cx = firstEdge.x;
+            let cy = firstEdge.y;
+            firstEdge.used = true;
+            ring.push([cx, cy]);
+
+            let guard = 0;
+            const maxSteps = W * H * 4;
+            while ((cx !== sx || cy !== sy) && guard++ < maxSteps) {
+              const nextList = edgeMap.get(cy * stride + cx);
+              if (!nextList) break;
+              let nextEdge = null;
+              for (const e of nextList) {
+                if (!e.used) {
+                  nextEdge = e;
+                  break;
+                }
+              }
+              if (!nextEdge) break;
+              nextEdge.used = true;
+              cx = nextEdge.x;
+              cy = nextEdge.y;
+              ring.push([cx, cy]);
+            }
+
+            if (ring.length >= 4 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) {
+              // Simplify collinear consecutive points
+              const simplified = [ring[0]];
+              for (let i = 1; i < ring.length - 1; i++) {
+                const prev = simplified[simplified.length - 1];
+                const curr = ring[i];
+                const next = ring[i + 1];
+                const dx1 = curr[0] - prev[0], dy1 = curr[1] - prev[1];
+                const dx2 = next[0] - curr[0], dy2 = next[1] - curr[1];
+                if (dx1 * dy2 !== dy1 * dx2) {
+                  simplified.push(curr);
+                }
+              }
+              simplified.push(ring[0]);
+              if (simplified.length >= 4) {
+                rings.push(simplified);
+              }
+            }
+          }
+        }
+
+        // Separate outer rings (positive signed area in screen coords) and holes
+        const outerPolys = [];
+        const holeRings = [];
+
+        for (const ring of rings) {
+          let area2 = 0;
+          for (let i = 0; i < ring.length - 1; i++) {
+            area2 += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+          }
+          const wgsRing = ring.map(([gx, gy]) => {
+            const x = state.originX + gx * state.pixelW;
+            const y = state.originY - gy * state.pixelH;
+            return demToWgs84(x, y);
+          });
+
+          if (area2 > 0) {
+            outerPolys.push([wgsRing]);
+          } else {
+            holeRings.push(wgsRing);
+          }
+        }
+
+        // Attach holes to the first outer polygon (or largest outer polygon)
+        if (outerPolys.length > 0 && holeRings.length > 0) {
+          outerPolys[0].push(...holeRings);
+        }
+
+        if (outerPolys.length === 0) return null;
+
+        return {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              properties: { name: 'Delineated Catchment' },
+              geometry:
+                outerPolys.length === 1
+                  ? { type: 'Polygon', coordinates: outerPolys[0] }
+                  : { type: 'MultiPolygon', coordinates: outerPolys }
+            }
+          ]
+        };
+      }
+
+      async function delineateWatershed(lat, lon) {
+        if (!state.fdir || !state.acc) {
+          showAlert('Please load a GeoTIFF DEM or click "Load Sample DEM" first.', 'warning');
+          return;
+        }
+        clearAlert();
+
+        const W = state.width;
+        const H = state.height;
+        const N = W * H;
+
+        const [r0, c0] = wgs84ToRowCol(lon, lat);
+        if (r0 < 0 || r0 >= H || c0 < 0 || c0 >= W) {
+          showAlert('Pour point is outside the loaded DEM extent. Please click inside the DEM.', 'warning');
+          return;
+        }
+
+        const threshold = Math.max(1, parseInt(document.getElementById('stream-threshold').value, 10) || 500);
+        const snapRadius = Math.max(1, Math.min(100, parseInt(document.getElementById('snap-radius').value, 10) || 15));
+
+        setProgress(20, 'Extracting stream network...');
+        await nextFrame();
+
+        // 1. Stream Network
+        const streamsGeo = extractStreamsGeoJSON(threshold);
+        state.streamsGeoJSON = streamsGeo;
+
+        if (state.streamsLayer) map.removeLayer(state.streamsLayer);
+        state.streamsLayer = L.geoJSON(streamsGeo, {
+          style: { color: '#000080', weight: 1.8, opacity: 0.9 }
+        });
+        if (document.getElementById('toggle-streams').checked) {
+          state.streamsLayer.addTo(map);
+        }
+
+        // 2. Snap Pour Point
+        setProgress(45, 'Snapping pour point to stream...');
+        await nextFrame();
+
+        let bestStreamIdx = -1, bestStreamAcc = -1;
+        let bestAnyIdx = -1, bestAnyAcc = -1;
+        const rMin = Math.max(0, r0 - snapRadius);
+        const rMax = Math.min(H - 1, r0 + snapRadius);
+        const cMin = Math.max(0, c0 - snapRadius);
+        const cMax = Math.min(W - 1, c0 + snapRadius);
+        const r2Max = snapRadius * snapRadius;
+
+        for (let r = rMin; r <= rMax; r++) {
+          for (let c = cMin; c <= cMax; c++) {
+            const d2 = (r - r0) * (r - r0) + (c - c0) * (c - c0);
+            if (d2 > r2Max) continue;
+            const idx = r * W + c;
+            if (Number.isNaN(state.dem[idx])) continue;
+            const a = state.acc[idx];
+            if (a >= threshold && a > bestStreamAcc) {
+              bestStreamAcc = a;
+              bestStreamIdx = idx;
+            }
+            if (a > bestAnyAcc) {
+              bestAnyAcc = a;
+              bestAnyIdx = idx;
+            }
+          }
+        }
+
+        const snapIdx = bestStreamIdx !== -1 ? bestStreamIdx : bestAnyIdx;
+        if (snapIdx === -1) {
+          hideProgress();
+          showAlert('No valid DEM cells found within the snap radius.', 'warning');
+          return;
+        }
+
+        const snapR = (snapIdx / W) | 0;
+        const snapC = snapIdx - snapR * W;
+        const [snapLon, snapLat] = cellCenterToWgs84(snapR, snapC);
+
+        // 3. Upstream BFS Catchment Delineation
+        setProgress(70, 'Delineating upstream catchment...');
+        await nextFrame();
+
+        const mask = new Uint8Array(N);
+        const queue = new Int32Array(N);
+        let head = 0, tail = 0;
+
+        mask[snapIdx] = 1;
+        queue[tail++] = snapIdx;
+        let cellCount = 0;
+
+        while (head < tail) {
+          const curr = queue[head++];
+          cellCount++;
+          const cr = (curr / W) | 0;
+          const cc = curr - cr * W;
+
+          // Check all 8 neighbors to see which ones flow into curr
+          for (let k = 0; k < 8; k++) {
+            const nr = cr + DR[k];
+            const nc = cc + DC[k];
+            if (nr < 0 || nr >= H || nc < 0 || nc >= W) continue;
+            const nIdx = nr * W + nc;
+            if (mask[nIdx]) continue;
+            const nd = state.fdir[nIdx];
+            if (nd === 255) continue;
+            if (nr + DR[nd] === cr && nc + DC[nd] === cc) {
+              mask[nIdx] = 1;
+              queue[tail++] = nIdx;
+            }
+          }
+        }
+
+        // 4. Polygonize Catchment
+        setProgress(90, 'Polygonizing catchment boundary...');
+        await nextFrame();
+
+        const catchmentGeo = polygonizeCatchmentMask(mask);
+        state.catchmentGeoJSON = catchmentGeo;
+
+        if (state.catchmentLayer) map.removeLayer(state.catchmentLayer);
+        if (catchmentGeo) {
+          state.catchmentLayer = L.geoJSON(catchmentGeo, {
+            style: {
+              color: '#dc3545',
+              weight: 2.5,
+              fillColor: '#dc3545',
+              fillOpacity: 0.15
+            }
+          });
+          if (document.getElementById('toggle-catchment').checked) {
+            state.catchmentLayer.addTo(map);
+          }
+          map.fitBounds(state.catchmentLayer.getBounds(), { padding: [30, 30] });
+        }
+
+        // 5. Render Input & Snapped Pour Point Markers
+        state.pourPointsGroup.clearLayers();
+        const inputMarker = L.marker([lat, lon], {
+          icon: L.divIcon({
+            className: 'pour-input-marker',
+            html: '&times;',
+            iconSize: [22, 22],
+            iconAnchor: [11, 11]
+          }),
+          zIndexOffset: 900
+        }).bindTooltip(`Input Pour Point<br>${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+
+        const snapMarker = L.circleMarker([snapLat, snapLon], {
+          radius: 7,
+          color: '#000000',
+          weight: 2,
+          fillColor: '#ffc107',
+          fillOpacity: 1
+        }).bindTooltip(`Snapped Pour Point<br>${snapLat.toFixed(5)}, ${snapLon.toFixed(5)}<br>Acc: ${state.acc[snapIdx].toLocaleString()} cells`);
+
+        state.pourPointsGroup.addLayer(inputMarker);
+        state.pourPointsGroup.addLayer(snapMarker);
+        if (!document.getElementById('toggle-pourpoints').checked) {
+          map.removeLayer(state.pourPointsGroup);
+        } else if (!map.hasLayer(state.pourPointsGroup)) {
+          state.pourPointsGroup.addTo(map);
+        }
+
+        // 6. Compute Catchment Area (km²) & Update UI
+        const { dx, dy } = getPixelSizeMeters();
+        const areaKm2 = (cellCount * dx * dy) / 1e6;
+
+        if (catchmentGeo && catchmentGeo.features.length > 0) {
+          catchmentGeo.features[0].properties.area_km2 = Number(areaKm2.toFixed(4));
+          catchmentGeo.features[0].properties.upstream_cells = cellCount;
+          catchmentGeo.features[0].properties.input_pour_point = [lat, lon];
+          catchmentGeo.features[0].properties.snapped_pour_point = [snapLat, snapLon];
+        }
+
+        document.getElementById('res-area').textContent = `${areaKm2.toFixed(2)} km²`;
+        document.getElementById('res-cells').textContent = cellCount.toLocaleString();
+        document.getElementById('res-input-pt').textContent = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+        document.getElementById('res-snap-pt').textContent = `${snapLat.toFixed(5)}, ${snapLon.toFixed(5)}`;
+        elResultsSection.classList.remove('d-none');
+
+        const mapInfoEl = document.getElementById('map-info-box');
+        if (mapInfoEl) {
+          mapInfoEl.classList.remove('d-none');
+          document.getElementById('map-info-area').textContent = `${areaKm2.toFixed(2)} km²`;
+          document.getElementById('map-info-in').textContent = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+          document.getElementById('map-info-snap').textContent = `${snapLat.toFixed(5)}, ${snapLon.toFixed(5)}`;
+        }
+
+        setProgress(100, 'Done!');
+        await nextFrame();
+        hideProgress();
+      }
+
+      /***********************************************************************
+       * 9. GEOTIFF LOADER & SYNTHETIC SAMPLE DEM GENERATOR
+       ***********************************************************************/
+      async function loadGeoTiffFile(file) {
+        clearAlert();
+        try {
+          setProgress(10, `Reading ${file.name}...`);
+          await nextFrame();
+
+          const arrayBuffer = await file.arrayBuffer();
+          const tiff = await GeoTIFF.fromArrayBuffer(arrayBuffer);
+          const image = await tiff.getImage();
+
+          const origW = image.getWidth();
+          const origH = image.getHeight();
+          const maxGrid = parseInt(document.getElementById('max-grid-size').value, 10) || 0;
+
+          let targetW = origW;
+          let targetH = origH;
+          if (maxGrid > 0 && Math.max(origW, origH) > maxGrid) {
+            const scale = maxGrid / Math.max(origW, origH);
+            targetW = Math.max(2, Math.round(origW * scale));
+            targetH = Math.max(2, Math.round(origH * scale));
+          }
+
+          const rasters = await image.readRasters({ width: targetW, height: targetH, samples: [0] });
+          const raw = rasters[0];
+          const nodata = image.getGDALNoData();
+
+          const geoKeys = image.getGeoKeys() || {};
+          const epsg = geoKeys.ProjectedCSTypeGeoKey || geoKeys.GeographicTypeGeoKey || 4326;
+          const projInfo = resolveProj4FromEpsg(epsg);
+
+          const [minX, minY, maxX, maxY] = image.getBoundingBox();
+          state.width = targetW;
+          state.height = targetH;
+          state.crsCode = projInfo.code;
+          state.projDef = projInfo.def;
+          state.originX = minX;
+          state.originY = maxY;
+          state.pixelW = (maxX - minX) / targetW;
+          state.pixelH = (maxY - minY) / targetH;
+
+          // Compute WGS84 bounding box from all 4 corners
+          const corners = [
+            demToWgs84(minX, minY),
+            demToWgs84(maxX, minY),
+            demToWgs84(maxX, maxY),
+            demToWgs84(minX, maxY)
+          ];
+          const lons = corners.map(p => p[0]);
+          const lats = corners.map(p => p[1]);
+          state.wgs84Bounds = [
+            [Math.min(...lats), Math.min(...lons)],
+            [Math.max(...lats), Math.max(...lons)]
+          ];
+
+          // Clean elevation values & find min/max
+          const dem = new Float32Array(targetW * targetH);
+          let minE = Infinity, maxE = -Infinity;
+          for (let i = 0; i < raw.length; i++) {
+            const v = raw[i];
+            if (
+              !Number.isFinite(v) ||
+              (nodata !== null && v === nodata) ||
+              v < -9000 ||
+              v > 90000 ||
+              Math.abs(v) > 1e20
+            ) {
+              dem[i] = NaN;
+            } else {
+              dem[i] = v;
+              if (v < minE) minE = v;
+              if (v > maxE) maxE = v;
+            }
+          }
+
+          if (!Number.isFinite(minE)) {
+            throw new Error('GeoTIFF contains no valid elevation values.');
+          }
+
+          state.dem = dem;
+          state.minElev = minE;
+          state.maxElev = maxE;
+
+          await finishDemLoad(file.name);
+        } catch (err) {
+          hideProgress();
+          showAlert(`<strong>Failed to load GeoTIFF:</strong> ${err.message}`, 'danger');
+        }
+      }
+
+      async function loadSampleDem() {
+        clearAlert();
+        setProgress(10, 'Generating synthetic mountainous DEM...');
+        await nextFrame();
+
+        const W = 180;
+        const H = 180;
+        const centerLat = 25.04447;
+        const centerLon = 91.15656;
+        const spanDeg = 0.14; // ~15 km
+
+        state.width = W;
+        state.height = H;
+        state.crsCode = 'EPSG:4326';
+        state.projDef = null;
+        state.originX = centerLon - spanDeg / 2;
+        state.originY = centerLat + spanDeg / 2;
+        state.pixelW = spanDeg / W;
+        state.pixelH = spanDeg / H;
+        state.wgs84Bounds = [
+          [centerLat - spanDeg / 2, centerLon - spanDeg / 2],
+          [centerLat + spanDeg / 2, centerLon + spanDeg / 2]
+        ];
+
+        const dem = new Float32Array(W * H);
+        let minE = Infinity, maxE = -Infinity;
+
+        // Pour point near south-central valley so a large mountainous basin drains to it
+        const outR = Math.round(H * 0.5);
+        const outC = Math.round(W * 0.5);
+
+        for (let r = 0; r < H; r++) {
+          for (let c = 0; c < W; c++) {
+            const nx = (c - outC) / (W * 0.5);
+            const ny = (outR - r) / (H * 0.5); // positive north
+
+            // Regional slope draining south toward the pour point
+            let z = 120 + Math.max(0, ny + 0.35) * 320;
+
+            // Main river valley carved along x = 0.08 * sin(ny * 4)
+            const mainX = 0.08 * Math.sin(ny * 4.0);
+            const dMain = Math.abs(nx - mainX);
+            z += 260 * (1 - Math.exp(-(dMain * dMain) / 0.12));
+
+            // Two tributary valleys joining from NW and NE
+            const dTrib1 = Math.abs((nx + 0.35 * (ny - 0.15)) * 0.85);
+            const dTrib2 = Math.abs((nx - 0.35 * (ny - 0.10)) * 0.85);
+            if (ny > 0.0) {
+              z -= 65 * Math.exp(-(dTrib1 * dTrib1) / 0.015);
+              z -= 60 * Math.exp(-(dTrib2 * dTrib2) / 0.015);
+            }
+
+            // Realistic multi-frequency ridges
+            z += 28 * Math.sin(nx * 11 + ny * 7) * Math.cos(ny * 9 - nx * 4);
+            z += 12 * Math.sin(nx * 23 - ny * 19);
+
+            const idx = r * W + c;
+            dem[idx] = z;
+            if (z < minE) minE = z;
+            if (z > maxE) maxE = z;
+          }
+        }
+
+        state.dem = dem;
+        state.minElev = minE;
+        state.maxElev = maxE;
+
+        // Set default pour point & threshold for sample DEM
+        document.getElementById('input-lat').value = centerLat.toFixed(5);
+        document.getElementById('input-lon').value = centerLon.toFixed(5);
+        document.getElementById('stream-threshold').value = 500;
+
+        await finishDemLoad('Synthetic Sample DEM');
+      }
+
+      async function finishDemLoad(label) {
+        // Clear previous delineation layers
+        if (state.streamsLayer) { map.removeLayer(state.streamsLayer); state.streamsLayer = null; }
+        if (state.catchmentLayer) { map.removeLayer(state.catchmentLayer); state.catchmentLayer = null; }
+        state.pourPointsGroup.clearLayers();
+        elResultsSection.classList.add('d-none');
+        const mapInfoEl = document.getElementById('map-info-box');
+        if (mapInfoEl) mapInfoEl.classList.add('d-none');
+
+        renderDemOverlay();
+        map.fitBounds(state.wgs84Bounds, { padding: [20, 20] });
+
+        await runHydroPreprocessing();
+
+        elDemStatus.classList.remove('d-none');
+        elDemStatus.innerHTML = `
+          <strong>${label}</strong><br/>
+          Grid: ${state.width} &times; ${state.height} &middot; CRS: ${state.crsCode}<br/>
+          Elevation: ${state.minElev.toFixed(1)} m to ${state.maxElev.toFixed(1)} m
+        `;
+        elBtnDelineate.disabled = false;
+      }
+
+      /***********************************************************************
+       * 10. GEOJSON DOWNLOAD HELPER
+       ***********************************************************************/
+      function downloadGeoJSON(geojsonObj, filename) {
+        if (!geojsonObj) {
+          showAlert('Nothing to export yet. Please delineate a watershed first.', 'warning');
+          return;
+        }
+        const blob = new Blob([JSON.stringify(geojsonObj, null, 2)], { type: 'application/geo+json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      /***********************************************************************
+       * 11. EVENT LISTENERS
+       ***********************************************************************/
+      // Sidebar toggle
+      const elSidebar = document.getElementById('sidebar');
+      document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+        elSidebar.classList.toggle('collapsed');
+        setTimeout(() => map.invalidateSize(), 260);
+      });
+      document.getElementById('btn-close-sidebar').addEventListener('click', () => {
+        elSidebar.classList.add('collapsed');
+        setTimeout(() => map.invalidateSize(), 260);
+      });
+
+      // Drag & Drop / File Input
+      const elDropZone = document.getElementById('drop-zone');
+      const elFileInput = document.getElementById('dem-file-input');
+
+      elDropZone.addEventListener('click', () => elFileInput.click());
+      elDropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        elDropZone.classList.add('dragover');
+      });
+      elDropZone.addEventListener('dragleave', () => elDropZone.classList.remove('dragover'));
+      elDropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        elDropZone.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          loadGeoTiffFile(e.dataTransfer.files[0]);
+        }
+      });
+      elFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          loadGeoTiffFile(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      // Sample DEM button
+      document.getElementById('btn-sample-dem').addEventListener('click', loadSampleDem);
+
+      // Delineate button
+      elBtnDelineate.addEventListener('click', () => {
+        const lat = parseFloat(document.getElementById('input-lat').value);
+        const lon = parseFloat(document.getElementById('input-lon').value);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+          showAlert('Please enter valid numeric Latitude and Longitude values.', 'warning');
+          return;
+        }
+        delineateWatershed(lat, lon);
+      });
+
+      // Map click -> update coordinates, move black X marker, auto-delineate if DEM loaded
+      map.on('click', (e) => {
+        const { lat, lng } = e.latlng;
+        document.getElementById('input-lat').value = lat.toFixed(5);
+        document.getElementById('input-lon').value = lng.toFixed(5);
+
+        if (state.fdir) {
+          delineateWatershed(lat, lng);
+        } else {
+          state.pourPointsGroup.clearLayers();
+          L.marker([lat, lng], {
+            icon: L.divIcon({
+              className: 'pour-input-marker',
+              html: '&times;',
+              iconSize: [22, 22],
+              iconAnchor: [11, 11]
+            }),
+            zIndexOffset: 900
+          }).bindTooltip(`Input Pour Point<br>${lat.toFixed(5)}, ${lng.toFixed(5)}`).addTo(state.pourPointsGroup);
+        }
+      });
+
+      // DEM Opacity slider
+      const elOpacity = document.getElementById('dem-opacity');
+      const elOpacityLabel = document.getElementById('dem-opacity-label');
+      elOpacity.addEventListener('input', () => {
+        elOpacityLabel.textContent = `${elOpacity.value}%`;
+        if (state.demOverlay) {
+          state.demOverlay.setOpacity(parseInt(elOpacity.value, 10) / 100);
+        }
+      });
+
+      // Layer visibility switches
+      document.getElementById('toggle-dem').addEventListener('change', (e) => {
+        if (!state.demOverlay) return;
+        if (e.target.checked) state.demOverlay.addTo(map);
+        else map.removeLayer(state.demOverlay);
+      });
+      document.getElementById('toggle-streams').addEventListener('change', (e) => {
+        if (!state.streamsLayer) return;
+        if (e.target.checked) state.streamsLayer.addTo(map);
+        else map.removeLayer(state.streamsLayer);
+      });
+      document.getElementById('toggle-catchment').addEventListener('change', (e) => {
+        if (!state.catchmentLayer) return;
+        if (e.target.checked) state.catchmentLayer.addTo(map);
+        else map.removeLayer(state.catchmentLayer);
+      });
+      document.getElementById('toggle-pourpoints').addEventListener('change', (e) => {
+        if (e.target.checked) state.pourPointsGroup.addTo(map);
+        else map.removeLayer(state.pourPointsGroup);
+      });
+
+      // GeoJSON Export buttons
+      document.getElementById('btn-download-catchment').addEventListener('click', () => {
+        downloadGeoJSON(state.catchmentGeoJSON, 'catchment.geojson');
+      });
+      document.getElementById('btn-download-streams').addEventListener('click', () => {
+        downloadGeoJSON(state.streamsGeoJSON, 'streams.geojson');
+      });
+    })();
+  </script>
+</body>
+</html>
