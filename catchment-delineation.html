@@ -206,6 +206,9 @@
               <div class="text-muted" style="font-size: 0.75rem;">or click to browse local file</div>
               <input id="dem-file-input" type="file" accept=".tif,.tiff" class="d-none" />
             </div>
+            <div class="text-muted mb-2" style="font-size: 0.74rem;">
+              <i class="bi bi-info-circle me-1"></i>GeoTIFF (.tif / .tiff) must be in <strong>WGS84 / EPSG:4326</strong> projection system (max <strong>5 MB</strong>).
+            </div>
 
             <!-- Load Sample DEM Button -->
             <div class="d-grid mb-3">
@@ -1250,15 +1253,77 @@
       /***********************************************************************
        * 9. GEOTIFF LOADER & SYNTHETIC SAMPLE DEM GENERATOR
        ***********************************************************************/
+      const MAX_TIFF_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[ch]);
+      }
+
+      function validateWgs84GeoKeys(geoKeys) {
+        if (!geoKeys || typeof geoKeys !== 'object') {
+          return { valid: false, reason: 'No CRS metadata found.' };
+        }
+        if (geoKeys.ProjectedCSTypeGeoKey) {
+          const code = geoKeys.ProjectedCSTypeGeoKey;
+          const label = code === 32767 ? 'User-defined Projected CRS' : `EPSG:${code}`;
+          return { valid: false, reason: `Detected ${label}.` };
+        }
+        if (geoKeys.GTModelTypeGeoKey !== undefined && geoKeys.GTModelTypeGeoKey !== 2) {
+          return { valid: false, reason: `Detected non-geographic CRS (ModelType=${geoKeys.GTModelTypeGeoKey}).` };
+        }
+        if (geoKeys.GeographicTypeGeoKey === 4326) {
+          return { valid: true };
+        }
+        if (
+          geoKeys.GeographicTypeGeoKey === undefined &&
+          geoKeys.GTModelTypeGeoKey === 2 &&
+          geoKeys.GeogGeodeticDatumGeoKey === 6326
+        ) {
+          return { valid: true };
+        }
+        if (geoKeys.GeographicTypeGeoKey) {
+          const code = geoKeys.GeographicTypeGeoKey;
+          const label = code === 32767 ? 'User-defined Geographic CRS' : `EPSG:${code}`;
+          return { valid: false, reason: `Detected ${label}.` };
+        }
+        return { valid: false, reason: 'No WGS84 / EPSG:4326 projection metadata found.' };
+      }
+
       async function loadGeoTiffFile(file) {
         clearAlert();
         try {
+          if (file.size > MAX_TIFF_SIZE_BYTES) {
+            const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+            showAlert(
+              `<strong>File too large:</strong> "${escapeHtml(file.name)}" is ${sizeMB} MB. Maximum allowed GeoTIFF size is 5 MB.`,
+              'danger'
+            );
+            return;
+          }
+
           setProgress(10, `Reading ${file.name}...`);
           await nextFrame();
 
           const arrayBuffer = await file.arrayBuffer();
           const tiff = await GeoTIFF.fromArrayBuffer(arrayBuffer);
           const image = await tiff.getImage();
+
+          const geoKeys = image.getGeoKeys() || {};
+          const crsCheck = validateWgs84GeoKeys(geoKeys);
+          if (!crsCheck.valid) {
+            hideProgress();
+            showAlert(
+              `<strong>Unsupported projection:</strong> ${escapeHtml(crsCheck.reason)} Uploaded GeoTIFF must be in <strong>WGS84 / EPSG:4326</strong>.`,
+              'danger'
+            );
+            return;
+          }
 
           const origW = image.getWidth();
           const origH = image.getHeight();
@@ -1276,9 +1341,7 @@
           const raw = rasters[0];
           const nodata = image.getGDALNoData();
 
-          const geoKeys = image.getGeoKeys() || {};
-          const epsg = geoKeys.ProjectedCSTypeGeoKey || geoKeys.GeographicTypeGeoKey || 4326;
-          const projInfo = resolveProj4FromEpsg(epsg);
+          const projInfo = resolveProj4FromEpsg(4326);
 
           const [minX, minY, maxX, maxY] = image.getBoundingBox();
           state.width = targetW;
